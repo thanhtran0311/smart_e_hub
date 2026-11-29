@@ -31,12 +31,12 @@ Thời lượng khoảng 10–15 phút. Chạy máy chủ theo README, dùng m�
 ## Đỗ và sạc xe cá nhân
 
 1. Đăng nhập student01 và mở Đỗ xe & sạc pin. Chọn H-01, PV-01, một ô cá nhân trống, khung giờ từ phút hiện tại đến sau một giờ.
-2. Nhấn Giữ chỗ. Số dư khả dụng giảm 50.000 đồng, khoản đang giữ tăng tương ứng. Ô vật lý vẫn trống.
-3. Nhấn Xác nhận xe vào ô. Ô chuyển có xe, khoản giữ được giải phóng.
+2. Nhấn Xác nhận đặt chỗ. Đơn giữ khung giờ đã chọn, ô vật lý vẫn trống.
+3. Nhấn Xác nhận xe vào ô. Ô chuyển có xe và đơn chuyển CHECKED_IN.
 4. Mở Đăng ký lịch sạc theo chỗ đỗ. Chọn CHG-01-02, giữ giờ hiện tại trong khung đỗ, nhấn Xác nhận lịch sạc.
 5. Nhập mã sạc hiện trên lịch rồi Xác nhận cắm đầu sạc. Cổng đang chờ cấp điện.
 6. Chọn Thiết bị không phản hồi rồi Kiểm tra an toàn & đóng relay. UI báo lỗi và giữ trạng thái đã cắm. Đổi phản hồi sang thành công, thử lại.
-7. Mở Điều khiển demo, tăng 1 phút rồi đóng hộp thoại. Phiên hiển thị kWh và chi phí tạm tính. Các chỉ số cũng cập nhật mỗi 15 giây.
+7. Mở Điều khiển demo, tăng 1 phút rồi đóng hộp thoại. Phiên hiển thị kWh và chi phí sạc ước tính (giả lập), chỉ để tham khảo. Các chỉ số cũng cập nhật mỗi 15 giây.
 8. Chọn Dừng sạc an toàn. Sau xác nhận ngắt điện, nhấn Xác nhận đã rút đầu cắm. Cổng được giải phóng.
 9. Nhấn Xác nhận xe rời ô để hoàn tất đỗ xe.
 

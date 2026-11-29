@@ -9,8 +9,7 @@ import {
   select,
   time,
   empty,
-  money,
-  icon,
+  chargingEstimateText,
   stepHint,
   simBox,
   fillCodeButton,
@@ -107,7 +106,7 @@ function renderParkingForm(s, user, now, ui) {
           ),
         ) +
         windowFields(start, start + 3600000) +
-        submit("Giữ chỗ · " + money(s.config.params.PARKING_DEPOSIT_VND)) +
+        submit("Xác nhận đặt chỗ") +
         '<button type="submit" class="btn secondary" data-submit-action="previewParking">Kiểm tra khung giờ</button>',
     )
   );
@@ -155,11 +154,6 @@ function parkingRecord(s, r, now, canBookCharging) {
       ) +
       "</details>";
   }
-  const deposit = {
-    HELD: "Đang giữ cọc",
-    RELEASED: "Đã giải phóng cọc",
-    FORFEITED: "Đã khấu trừ cọc do quá hạn",
-  };
   return (
     '<article class="record"><div class="section-head"><strong>' +
     esc(r.slotId) +
@@ -173,10 +167,6 @@ function parkingRecord(s, r, now, canBookCharging) {
     time(r.end) +
     " · " +
     esc(r.id) +
-    '</p><p class="muted">' +
-    esc(deposit[r.depositStatus] || "") +
-    " " +
-    money(r.deposit) +
     '</p>' +
     guide +
     '<div class="row">' +
@@ -224,7 +214,7 @@ function chargingRecord(s, c, now) {
       );
   }
   if (c.status === "CHARGING") {
-    guide = stepHint("Bước 3/3 · Đang cấp điện", "Theo dõi kWh và chi phí tạm tính. Bấm dừng sạc an toàn khi muốn kết thúc.");
+    guide = stepHint("Bước 3/3 · Đang cấp điện", "Theo dõi kWh và chi phí sạc ước tính (giả lập). Bấm dừng sạc an toàn khi muốn kết thúc.");
     actions = form(
       "stopCharging",
       params + simBox("Mô phỏng phản hồi thiết bị", outcome()) + submit("Dừng sạc an toàn"),
@@ -238,15 +228,12 @@ function chargingRecord(s, c, now) {
   const port = s.ports.find((item) => item.id === c.portId);
   let reading = "";
   if (session) {
-    const { energyKwh, cost } = ChargingSessionService.chargeReading(s, session, now);
+    const estimate = ChargingSessionService.chargeReading(s, session, now);
     reading =
       '<p class="detail-line" data-session-reading="' +
       esc(session.id) +
       '">' +
-      Number(energyKwh).toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
-      " kWh · " +
-      money(cost) +
-      (session.status === "CHARGING" ? " tạm tính" : "") +
+      esc(chargingEstimateText(estimate)) +
       "</p>" + (session.batteryPct != null || session.measuredPowerKw != null
         ? '<p class="muted">' + esc([
           session.batteryPct != null ? "Pin " + session.batteryPct + "%" : "",
@@ -286,10 +273,7 @@ export function parkingView(s, user, now, ui) {
     .slice()
     .reverse();
   return (
-    '<div class="page-heading"><div><h1>Phương tiện Cá nhân: Đặt chỗ đỗ, Lịch sạc &amp; Phiên sạc</h1><p>Đặt khung giờ cho xe cá nhân và theo dõi phiên sạc tại Hub.</p></div>' +
-    '<div class="wallet-pill">' + icon("wallet") + '<div>Số dư khả dụng: <strong>' +
-    money(user.balance - user.held) + '</strong><small>Đang giữ ' +
-    money(user.held) + " · " + time(now) + "</small></div></div></div>" +
+    '<div class="page-heading"><div><h1>Phương tiện Cá nhân: Đặt chỗ đỗ, Lịch sạc &amp; Phiên sạc</h1><p>Đặt khung giờ cho xe cá nhân và theo dõi phiên sạc tại Hub.</p><p class="muted">Chi phí sạc chỉ là ước tính giả lập để tham khảo.</p></div></div>' +
     '<div class="grid parking-columns">' +
     card(
       "Đặt chỗ đỗ xe",

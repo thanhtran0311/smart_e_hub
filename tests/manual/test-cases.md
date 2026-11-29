@@ -14,18 +14,18 @@ Khôi phục seed trước mỗi nhóm nếu muốn có trạng thái ban đầu
 | M08 | CHECKING_IN | Phản hồi mở khóa timeout, sau đó thành công | Timeout giữ trạng thái, lần xác nhận mới cho tiếp tục |
 | M09 | Xe đã mở khóa | Xác nhận nhận, sau đó cảm biến rời ô | Ô chỉ trống ở bước cảm biến |
 | M10 | Chuyến đang chạy | Giữ ô H-02, thử mã ô sai, sửa lại | Mã sai bị từ chối, sau khóa và hoàn tất các bản ghi khớp |
-| M11 | PV-01 chưa đặt ô | Đặt khung giờ hiện tại | Cọc và đơn cùng thành công, ô vật lý vẫn trống |
-| M12 | Đơn ô đã giữ | Hủy, rồi tải lại | Cọc được nhả đúng một lần, ô giữ trạng thái vật lý |
+| M11 | PV-01 chưa đặt ô | Đặt khung giờ hiện tại | Đơn CONFIRMED, ô vật lý vẫn trống, UI không có ví hoặc cọc |
+| M12 | Đơn ô đã giữ | Hủy, rồi tải lại | Đơn CANCELLED, ô giữ trạng thái vật lý |
 | M13 | Xe cá nhân đã vào ô | Đặt CHG-01-02, quét mã, đóng relay timeout | Cổng chờ, kWh chưa tăng |
-| M14 | Đã cắm | Đóng relay thành công, tăng thời gian, dừng sạc | kWh tăng, xác nhận ngắt nguồn giữ cổng đến lúc rút đầu cắm |
-| M15 | Đơn đỗ đã hết giờ ân hạn | Tăng 15 rồi 1 phút | No-show EXPIRED, cọc khấu trừ một lần, lịch liên quan bị hủy |
+| M14 | Đã cắm | Đóng relay thành công, tăng thời gian, dừng sạc | kWh tăng, chi phí ghi rõ ước tính giả lập, xác nhận ngắt nguồn giữ cổng đến lúc rút đầu cắm |
+| M15 | Đơn đỗ đã hết giờ ân hạn | Tăng 15 rồi 1 phút | Đơn EXPIRED một lần, lịch liên quan bị hủy, tài khoản giữ nguyên |
 | M16 | H-01 và H-02 online | Tạo lệnh 5 xe, xác nhận rời Hub | Đích giữ 5 chỗ, ô nguồn được giải phóng theo xác nhận |
 | M17 | Lệnh đang vận chuyển | 4 xe đến, 1 xe chưa bàn giao | PARTIALLY_COMPLETED, 4 xe tại đích, chỗ thừa nhả, xe thất bại chờ kiểm tra |
 | M18 | Lệnh PENDING đã gửi phân công | Hủy lệnh, sau đó xác nhận đội đã thu hồi và xe chưa rời Hub | Giữ nguyên ô đích khi chờ xác nhận. Sau xác nhận mới nhả ô và mở lại xe đủ điều kiện |
 | M19 | CHG-01-01 đang sạc | Áp dụng kế hoạch ưu tiên | Lưu kế hoạch và lệnh chờ cho lịch tương lai, phiên đang chạy giữ nguyên |
 | M20 | Xe có đơn đặt trước | Ghi sự cố, cách ly, gửi phiếu lỗi rồi gửi lại | Chặn cấp phát, đơn AFFECTED, mã phiếu nhất quán |
 | M21 | Cổng đang sạc bị báo sự cố | Cách ly ngay | PENDING_CHECK, yêu cầu dừng sạc và rút cáp an toàn trước khi tiếp tục |
-| M22 | Đơn AFFECTED | Thay tài nguyên hoặc hủy, nghiệm thu sửa chữa | Trạng thái đơn có kết quả, thông báo và cọc được xử lý |
+| M22 | Đơn AFFECTED | Thay tài nguyên hoặc hủy, nghiệm thu sửa chữa | Trạng thái đơn và lịch phụ thuộc có kết quả, người dùng được thông báo |
 | M23 | Nhu cầu đích 500% | Chạy what-if | Có snapshot, thời gian và đánh dấu dữ liệu cũ, vận hành chưa bị thay đổi |
 | M24 | Có khuyến nghị PENDING | Chọn áp dụng một phần, rồi xử lý bù | Có audit, lệnh chưa gửi có thể hủy. Lệnh đã gửi chờ xác nhận thu hồi, lệnh đã chạy cần đối soát |
 | M25 | Snapshot đã có | Thay đổi xe qua điều phối rồi áp dụng khuyến nghị cũ | Revalidation chặn phần không còn hợp lệ |

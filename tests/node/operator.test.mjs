@@ -40,6 +40,30 @@ async function setup() {
   return { store, run, order };
 }
 
+test("UC11 hủy đơn đỗ bị ảnh hưởng và lịch sạc phụ thuộc không thay đổi tài khoản", async () => {
+  const { store, run } = await setup();
+  store.login("student01", "123456");
+  const account = store.user;
+  const student = (action, payload) => store.transaction((state, now) =>
+    studentCommand(state, action, payload, { user: store.user, now }));
+  const start = store.now() + 60_000, end = start + 60 * 60_000;
+  const parking = student("bookParking", {
+    slotId: "P-01-14", vehicleId: "PV-01", start, end, expectedVersion: 1,
+  });
+  const schedule = student("bookCharging", {
+    reservationId: parking.id, portId: "CHG-01-02", start, end, expectedVersion: 1,
+  });
+  store.login("operator01", "123456");
+  run("incident.open", { targetId: parking.slotId, reason: "Ô đỗ cần kiểm tra" });
+  const incident = store.state.incidents.at(-1);
+  assert.equal(store.state.reservations.find((row) => row.id === parking.id).status, "AFFECTED");
+  run("incident.remedy", { id: incident.id, recordId: parking.id, decision: "CANCELLED" });
+  assert.equal(store.state.reservations.find((row) => row.id === parking.id).status, "CANCELLED");
+  assert.equal(store.state.schedules.find((row) => row.id === schedule.id).status, "CANCELLED");
+  assert.deepEqual(store.state.users.find((user) => user.id === account.id), account);
+  assert.ok(store.state.notifications.some((row) => row.userId === account.id && row.title === "Đã xử lý đặt chỗ"));
+});
+
 test("UC08–09 holds capacity, tracks four arrivals out of five, releases the unused hold", async () => {
   const { store, run, order } = await setup();
   const baseline = hubMetrics(store.state, "H-02", store.now());

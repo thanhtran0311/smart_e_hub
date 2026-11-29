@@ -6,7 +6,6 @@
   },
   "params": {
     "T_HOLD_MIN": 15,
-    "PARKING_DEPOSIT_VND": 50000,
     "CHARGING_RATE_VND_KWH": 3000,
     "MIN_SOC_BOOK_PCT": 30,
     "T_CONFIRM_MIN": 2,

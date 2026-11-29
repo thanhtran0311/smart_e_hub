@@ -151,3 +151,8 @@ export function empty(msg) {
 export const vehicleType = (v) =>
   v.type === "BIKE" ? "Xe đạp điện" : "Scooter điện";
 export const money = (v) => Number(v || 0).toLocaleString("vi-VN") + " ₫";
+
+export function chargingEstimateText({ energyKwh, cost }) {
+  return Number(energyKwh).toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
+    " kWh · Chi phí sạc ước tính (giả lập): " + money(cost);
+}

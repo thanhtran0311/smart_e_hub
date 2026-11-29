@@ -8,7 +8,7 @@ Các thực thể chạy dưới dạng instance của [lớp Domain](../../src/
 | --- | --- |
 | `User`, `AuthService`, `OperationalStore` | `users`, `userId` và `src/infrastructure/store.js`. Vai trò dạng mảng để tài khoản `dual01` demo được hai phân hệ. |
 | `Vehicle`, `SharedVehicle`, `PrivateVehicle` | UML dùng kế thừa từ `Vehicle`. Snapshot lưu `vehicles` và `privateVehicles` riêng với thuộc tính pin `soc` và liên kết theo ID. |
-| `Reservation`, `ParkingReservation`, `Trip` | `reservations` phân biệt `VEHICLE` và `PARKING`. `CONFIRMED` biểu diễn đơn đã giữ. `CHECKING_IN`, `UNLOCKED`, `CONSUMED` theo dõi bàn giao xe. Đơn đỗ có `CHECKED_IN` và trường cọc. `trips` lưu bằng chứng trả xe. |
+| `Reservation`, `ParkingReservation`, `Trip` | `reservations` phân biệt `VEHICLE` và `PARKING`. `CONFIRMED` biểu diễn đơn đã giữ. `CHECKING_IN`, `UNLOCKED`, `CONSUMED` theo dõi bàn giao xe. Đơn đỗ có khung giờ và `CHECKED_IN`. `trips` lưu bằng chứng trả xe. |
 | `ParkingSpace`, `ChargingPort` | `slots`, `ports` và các trường quan sát cảm biến. `holdId` giữ sức chứa trả xe hoặc điều phối. `STOPPED` của cổng nghĩa là đã ngắt điện và còn chờ rút cáp. |
 | `ChargingSchedule`, `ChargingSession` | `schedules`, `sessions`. `PLUGGED` và `STOPPED` tách các bước cắm và rút cáp để phản ánh hiện trạng. |
 | `ChargingPlan`, `ChargingCommand`, `DeviceControlGateway` | `plans`, `deviceCommands`. Kết quả `SUCCESS` của thiết kế ánh xạ sang `DONE`. MVP có thêm `PENDING` trước khi gửi, `TIMEOUT` và `SKIPPED`. |

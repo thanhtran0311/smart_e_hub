@@ -95,18 +95,6 @@
 .pickup-panel > h2 { color: var(--accent); }
 .return-panel > h2 { color: var(--green-700); }
 .trip-columns > .panel { align-self: stretch; }
-.wallet-pill {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  padding: var(--space-2) 14px;
-  font-size: var(--text-sm);
-}
-.wallet-pill .icon, .wallet-pill strong { color: var(--accent); }
-.wallet-pill small { display: block; }
 .empty {
   padding: var(--space-3);
   background: var(--surface-soft);

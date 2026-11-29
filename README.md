@@ -39,7 +39,7 @@ Nhấp tên người dùng ở góc phải để đăng xuất. Mỗi tài kho�
 - E-304 tại H-03 có phiên sạc mẫu trên CHG-03-01 để demo ngắt sạc, xác nhận rút cáp rồi mở khóa. Dữ liệu này có sẵn ở phiên mới hoặc sau khi khôi phục dữ liệu mẫu.
 - Nút Điều khiển demo ở cuối sidebar tăng thời gian thêm 1, 2, 15 hoặc 60 phút. Dùng chức năng này để thử hết hạn giữ xe, check-in và thay đổi chỉ số năng lượng. Nhánh khôi phục dữ liệu có hộp xác nhận.
 - Mỗi 15 giây, nguồn telemetry giả lập gửi heartbeat cho các Hub trực tuyến, xử lý thời hạn và cập nhật UI. Hub đã bị ngắt kết nối thủ công giữ nguyên dữ liệu cũ đến khi phát gói hợp lệ.
-- Trạng thái đã commit được lưu vào localStorage với khóa ehub_state. Các tab cùng địa chỉ demo dùng chung dữ liệu vận hành, còn tài khoản đang đăng nhập được giữ riêng theo từng tab. Tải lại tab vẫn giữ tài khoản, đơn, chuyến, lịch, cọc và đồng hồ.
+- Trạng thái đã commit được lưu vào localStorage với khóa ehub_state. Các tab cùng địa chỉ demo dùng chung dữ liệu vận hành, còn tài khoản đang đăng nhập được giữ riêng theo từng tab. Tải lại tab vẫn giữ tài khoản, đơn, chuyến, lịch và đồng hồ.
 
 ## Cấu trúc thư mục
 
@@ -60,7 +60,7 @@ Xem [PDF Submit 3](docs/references/submission-3.pdf), [Deployment View](docs/sub
 | 02 | /student/hub-search | student.validateBooking → confirmReservation | Xem trước kèm version, giữ xe 15 phút sau xác nhận |
 | 03 | /student/pickup-return | student.beginPickup → leaveSlot | Xác nhận ngắt sạc và rút cáp trước khi mở khóa xe còn nối sạc. Ô nguồn chỉ trống sau xác nhận xe rời ô |
 | 04 | /student/pickup-return | student.requestReturn → finishReturn | Chuyến hoàn tất, xe và ô đích nhất quán |
-| 05 | /student/parking-charging | student.bookParking → leaveParking | Giữ cọc cùng đơn, slot đổi theo cảm biến |
+| 05 | /student/parking-charging | student.bookParking → leaveParking | Giữ khung giờ, kiểm tra trùng lịch; ô đổi theo cảm biến |
 | 06 | /student/parking-charging | student.bookCharging | Giữ lịch theo khung giờ, kiểm tra trùng và công suất |
 | 07 | /student/parking-charging | student.plugCharger → unplugCharger | Ngắt điện rồi rút đầu cắm mới mở cổng |
 | 08 | /operator/network-dashboard | networkSnapshot, operator views | Tải, công suất, kết nối và thời điểm cập nhật, xuất JSON hoặc CSV |
@@ -97,7 +97,7 @@ node tests/browser/browser-smoke.mjs
 
 - Phạm vi triển khai theo bản nộp 3, mục 2.3. Xác thực, telemetry, relay, khóa xe, đội vận chuyển và bảo trì đều được mô phỏng phía client. Phân quyền trong UI phục vụ minh họa thiết kế. Dữ liệu tài khoản mẫu nằm trong tệp tĩnh.
 - Demo dùng Web Locks để tuần tự hóa giao dịch giữa các tab cùng origin trong một hồ sơ trình duyệt. Mỗi giao dịch đọc lại snapshot đã commit trước khi kiểm tra version. Các trình duyệt, hồ sơ và thiết bị khác nhau có dữ liệu độc lập. Chạy demo bằng trình duyệt hỗ trợ Web Locks trên localhost hoặc 127.0.0.1.
-- Kịch bản đỗ xe giữ cọc 50.000 đồng. No-show quá thời gian ân hạn khấu trừ cọc một lần. Hệ thống nhả khoản giữ khi hủy hợp lệ hoặc check-in. Các giá trị nằm trong config.json.
+- Đặt chỗ đỗ chỉ quản lý tài nguyên và khung giờ. Quá hạn check-in sẽ hết hạn đơn và hủy lịch sạc phụ thuộc; trạng thái vật lý vẫn được đối chiếu từ cảm biến. Demo không có ví, tiền cọc hoặc phạt tiền. Phiên đã lưu từ bản cũ được loại bỏ các trường này khi nạp, giữ lại đơn, chuyến và lịch sạc.
 - What-if dự báo theo bước 15 phút trên bản chụp mạng lưới. Lượt lấy xe, tỷ lệ xe đến và nhu cầu sạc là giả định demo. Kết quả hiển thị cả độ mới của dữ liệu đầu vào.
-- Phiên sạc ước tính kWh từ công suất và thời gian mô phỏng, chi phí từ cấu hình. Kết quả cần được trình bày là số liệu demo khi bảo vệ.
+- Phiên sạc ước tính kWh từ công suất và thời gian mô phỏng, chi phí từ CHARGING_RATE_VND_KWH trong cấu hình. UI luôn ghi rõ chi phí sạc ước tính (giả lập), chỉ để tham khảo và không thực hiện thanh toán.
 - Bản đồ và tọa độ tìm bán kính là dữ liệu mô phỏng khu đô thị. Phông Inter được đóng gói để chạy ngoại tuyến.

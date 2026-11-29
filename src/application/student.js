@@ -51,11 +51,10 @@ export class ReservationService {
     checkVersion(vehicle, input.expectedVersion);
     ensure(!input.hubId || input.hubId === vehicle.hubId, "Xe không còn ở Hub đã chọn.");
     ensure(
-      !user.debt &&
-        !state.trips.some(
-          (t) => t.userId === user.id && t.isActive(),
-        ),
-      "Tài khoản còn nợ hoặc có chuyến chưa kết thúc.",
+      !state.trips.some(
+        (t) => t.userId === user.id && t.isActive(),
+      ),
+      "Bạn có chuyến chưa kết thúc.",
     );
     ensure(!ReservationService.getActiveReservation(state, user.id), "Bạn đang có một đơn giữ xe.");
     ensure(
@@ -383,11 +382,6 @@ export class ParkingService {
 
   static confirmReservation(state, input, user, now) {
     const { slot, vehicle, start, end } = ParkingService.checkAvailability(state, input, user, now);
-    const deposit = state.config.params.PARKING_DEPOSIT_VND;
-    ensure(
-      user.balance - user.held >= deposit,
-      "Số dư khả dụng không đủ để giữ tiền cọc.",
-    );
     const row = new ParkingReservation({
       id: uid("RES"),
       type: "PARKING",
@@ -400,32 +394,14 @@ export class ParkingService {
       status: "CONFIRMED",
       createdAt: now,
       expiresAt: Math.min(end, start + state.config.params.T_GRACE_MIN * minute),
-      deposit,
-      depositStatus: "HELD",
     });
-    touch(user, { held: user.held + deposit }, now);
     touch(row, {}, now);
     touch(slot, {}, now);
     state.reservations.push(row);
     return row;
   }
 
-  static settleDeposit(state, row, forfeited, now) {
-    if (row.depositStatus !== "HELD") return;
-    const user = getRow(state.users, row.userId);
-    touch(
-      user,
-      {
-        held: user.held - row.deposit,
-        balance: user.balance - (forfeited ? row.deposit : 0),
-      },
-      now,
-    );
-    row.depositStatus = forfeited ? "FORFEITED" : "RELEASED";
-  }
-
   static closeParking(state, row, status, now) {
-    ParkingService.settleDeposit(state, row, status === "EXPIRED", now);
     ParkingService.reconcileSlot(getRow(state.slots, row.slotId), now);
     ChargingScheduleService.cancelScheduleByReservationExpiry(state, row.id, now);
     if (status === "EXPIRED") return touch(row.expire(), {}, now);
@@ -483,7 +459,6 @@ export class ParkingService {
       "Chưa xác nhận ô đích trống hoặc xe vẫn ở một ô khác.",
     );
     touch(slot.markOccupied(row.vehicleId), {}, now);
-    ParkingService.settleDeposit(state, row, false, now);
     return touch(row.markCheckedIn(now), {}, now);
   }
 

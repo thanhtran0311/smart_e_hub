@@ -39,7 +39,7 @@ try {
   const studentEntry = page.getByRole("link", { name: "Mở WebApp – Phân hệ Sinh viên" });
   const studentLogin = page.getByRole("dialog", { name: "Phân hệ Sinh viên" });
   const link = async (key) => {
-    const target = page.locator('a[href="#/' + key + '"]').last();
+    const target = page.locator('#sidebar a[href="#/' + key + '"]');
     if (!(await target.isVisible())) await page.locator("[data-menu]").click();
     await target.click();
     await page.waitForURL("**/#/" + key);
@@ -82,6 +82,7 @@ try {
     await studentAccount.getByText("Trần Tiến Thành", { exact: true }).waitFor();
     await studentAccount.getByText("MSSV: 2413181", { exact: true }).waitFor();
     assert.equal(await roleSwitcherLabels.count(), 0);
+    assert.doesNotMatch(await page.locator(".shell").innerText(), /Số dư|tiền cọc|giữ cọc|khấu trừ cọc/);
   }
 
   await page.goto(base);
@@ -214,7 +215,12 @@ try {
   await btn("unplugCharger").click();
   await btn("leaveParking").click();
   assert.equal((await state()).schedules.at(-1).status, "COMPLETED");
-  console.log("PASS · giữ cọc, đỗ xe, đặt lịch, kích hoạt, ngắt và rút sạc");
+  await page.locator('[data-session-reading]').filter({ hasText: "Chi phí sạc ước tính (giả lập)" }).first().waitFor();
+  assert.doesNotMatch(await page.locator(".shell").innerText(), /Số dư|tiền cọc|giữ cọc|khấu trừ cọc/);
+  const parkingState = await state();
+  assert.ok(parkingState.users.every((user) => !Object.hasOwn(user, "balance") && !Object.hasOwn(user, "held")));
+  assert.ok(parkingState.reservations.every((row) => !Object.hasOwn(row, "deposit") && !Object.hasOwn(row, "depositStatus")));
+  console.log("PASS · đặt đỗ không có ví/cọc, chi phí sạc giả lập, kích hoạt, ngắt và rút sạc");
   await page.setViewportSize({ width: 1365, height: 920 });
   await page.goto(base + "/#/operator/network-dashboard");
   await page.waitForURL("**/#/student/hub-search");

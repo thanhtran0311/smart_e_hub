@@ -663,10 +663,6 @@ export class IncidentService {
     check(b.status === "AFFECTED", "Đặt chỗ đã được xử lý.");
     const originalBooking = { ...b };
     if (p.decision === "CANCELLED") {
-      if (b.depositStatus === "HELD") {
-        byId(s.users, b.userId).held -= b.deposit;
-        b.depositStatus = "RELEASED";
-      }
       for (const child of s.schedules.filter(
         (c) =>
           c.reservationId === b.id &&

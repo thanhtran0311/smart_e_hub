@@ -74,19 +74,14 @@ test("Seed mô tả xe, vị trí, tài khoản, phiên sạc và lịch tương
   assert.ok(current.end < future.start);
   assert.ok(current.start < store.now());
   assert.ok(store.now() < current.end);
-  assert.equal(
-    state.users.find((user) => user.id === future.userId).held,
-    50000,
-  );
   for (const user of state.users) {
-    const holds = state.reservations.filter(
-      (row) => row.userId === user.id && row.depositStatus === "HELD",
-    );
-    assert.equal(
-      user.held,
-      holds.reduce((total, row) => total + row.deposit, 0),
-    );
+    for (const field of ["balance", "held", "debt"]) assert.equal(Object.hasOwn(user, field), false);
   }
+  for (const row of state.reservations) {
+    assert.equal(Object.hasOwn(row, "deposit"), false);
+    assert.equal(Object.hasOwn(row, "depositStatus"), false);
+  }
+  assert.equal(Object.hasOwn(state.config.params, "PARKING_DEPOSIT_VND"), false);
   for (const row of state.schedules) {
     const port = state.ports.find((item) => item.id === row.portId);
     assert.equal(port.hubId, row.hubId);
@@ -136,17 +131,17 @@ test("Lỗi khi lưu giữ nguyên snapshot, kể cả người dùng và tài n
     () =>
       store.transaction((draft) => {
         draft.vehicles[0].status = "RESERVED";
-        draft.users[0].held += 50000;
+        draft.users[0].name = "Tên chưa được lưu";
       }),
     /Không lưu/,
   );
   assert.equal(store.state, before);
   assert.throws(() => {
-    store.state.users[0].held = 50000;
+    store.state.users[0].name = "Tên không hợp lệ";
   }, TypeError);
 });
 
-test("Khôi phục phiên, đồng hồ và tiền giữ sau tải lại; reset khôi phục seed", async () => {
+test("Khôi phục phiên, đồng hồ và đơn đỗ sau tải lại; reset khôi phục seed", async () => {
   const seed = await readSeed();
   let now = 1_800_000_000_000;
   const disk = new Map();
@@ -159,19 +154,50 @@ test("Khôi phục phiên, đồng hồ và tiền giữ sau tải lại; reset 
   };
   const first = new OperationalStore(seed, options);
   first.login("student01", "123456");
-  first.transaction((draft) => {
-    draft.users[0].held += 50000;
-  });
+  const booking = first.transaction((state, time) => studentCommand(state, "bookParking", {
+    slotId: "P-01-14", vehicleId: "PV-01", start: time, end: time + 60 * 60_000, expectedVersion: 1,
+  }, { user: first.user, now: time }));
   first.advance(15);
   now += 2000;
   const recovered = new OperationalStore(seed, options);
   assert.equal(recovered.now(), now + 15 * 60_000);
-  assert.equal(recovered.user.held, 50000);
+  assert.equal(recovered.user.id, "U-01");
+  assert.equal(recovered.state.reservations.find((row) => row.id === booking.id).status, "CONFIRMED");
   assert.throws(() => recovered.requireRole("operator"));
   recovered.reset();
   assert.equal(recovered.now(), now);
   assert.equal(recovered.user, null);
-  assert.equal(recovered.state.users[0].held, 0);
+  assert.equal(recovered.state.reservations.some((row) => row.id === booking.id), false);
+});
+
+test("Phiên cũ bỏ dữ liệu ví và cọc, giữ nguyên tài khoản, đơn đỗ và phiên sạc", async () => {
+  const seed = await readSeed();
+  const now = () => 1_800_000_000_000;
+  const legacy = structuredClone(new OperationalStore(seed, { now }).state);
+  legacy.userId = "U-04";
+  Object.assign(legacy.users.find((user) => user.id === legacy.userId), { balance: 380000, held: 50000, debt: 10000 });
+  Object.assign(legacy.reservations.find((row) => row.id === "RES-P02"), { deposit: 50000, depositStatus: "HELD" });
+  legacy.config.params.PARKING_DEPOSIT_VND = 50000;
+  let saved = JSON.stringify(legacy);
+  const restored = new OperationalStore(seed, { now, storage: {
+    getItem: () => saved,
+    setItem: (_key, value) => { saved = value; },
+  } });
+  assert.equal(restored.user.id, legacy.userId);
+  assert.ok(restored.user instanceof User);
+  assert.deepEqual(restored.state.sessions, new OperationalStore(seed, { now }).state.sessions);
+  assert.equal(restored.state.reservations.find((row) => row.id === "RES-P02").status, "CONFIRMED");
+  restored.heartbeat();
+  const persisted = JSON.parse(saved);
+  for (const user of persisted.users)
+    for (const field of ["balance", "held", "debt"]) assert.equal(Object.hasOwn(user, field), false);
+  for (const row of persisted.reservations) {
+    assert.equal(Object.hasOwn(row, "deposit"), false);
+    assert.equal(Object.hasOwn(row, "depositStatus"), false);
+  }
+  assert.equal(Object.hasOwn(persisted.config.params, "PARKING_DEPOSIT_VND"), false);
+  assert.equal(persisted.reservations.length, legacy.reservations.length);
+  assert.equal(persisted.sessions.length, legacy.sessions.length);
 });
 
 test("Hub mất heartbeat giữ dữ liệu cũ, reconnect cần dữ liệu mới; ô đã giữ bị loại khỏi sức chứa", async () => {

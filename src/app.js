@@ -19,7 +19,7 @@ import {
   field,
   form,
   icon,
-  money,
+  chargingEstimateText,
   submit,
   time,
 } from "./components/ui.js";
@@ -323,7 +323,6 @@ function render() {
         <div class="sidebar-foot">
           <div class="sidebar-status">
             <span><i class="status-dot"></i> Campus Grid: ${summary.hubs}/${state.hubs.length} Hub</span>
-            ${!isOperator ? `<p><span>Số dư khả dụng</span><strong>${money(user.balance - user.held)}</strong></p>` : ""}
             <button data-command="demo">${icon("settings", 14)} Điều khiển demo</button>
           </div>
           <a class="back-home" href="#/">${icon("home", 14)} Quay về trang giới thiệu</a>
@@ -380,11 +379,7 @@ function updateChargeReadings() {
     );
     if (!session) continue;
     const reading = ChargingSessionService.chargeReading(store.state, session, store.now());
-    element.textContent =
-      reading.energyKwh.toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
-      " kWh · " +
-      money(reading.cost) +
-      (session.status === "CHARGING" ? " tạm tính" : "");
+    element.textContent = chargingEstimateText(reading);
   }
 }
 

@@ -10,7 +10,7 @@
 | Đối chiếu mô hình với SPA | [Ánh xạ mô hình](class-model-fixes.md), [schema](../data-schema.md) |
 | Trạng thái và ngưỡng thực thi | [status.js](../../src/utils/status.js), [config.json](../../data/config.json) |
 
-Mã dùng hai vai trò demo `student` và `operator` trong phiên. Đội vận chuyển và tổ bảo trì là bản ghi `teams`. Giá trị tiền cọc 50.000 đồng thuộc kịch bản UC05 hiện hành của demo và được giữ cùng giao dịch tạo đơn. Hủy hợp lệ hoặc check-in sẽ nhả khoản giữ.
+Mã dùng hai vai trò demo `student` và `operator` trong phiên. Đội vận chuyển và tổ bảo trì là bản ghi `teams`. UC05 chỉ giữ tài nguyên theo khung giờ, không có ví, tiền cọc hoặc phạt tiền. Chi phí sạc ở UC07 là ước tính giả lập để tham khảo.
 
 Đặt xe, ô và cổng nhận version từ dữ liệu đã hiển thị. Giao dịch xác minh version cùng khung giờ và hiện trạng trước khi giữ tài nguyên. Thời điểm đo của cảm biến, thời điểm nhận và thời hạn phản hồi điều khiển được lưu riêng.
 
