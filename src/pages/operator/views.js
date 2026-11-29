@@ -154,7 +154,8 @@ function network(s, now, ui) {
         ${
         line(active.hub.name,
           "Cập nhật cuối " + time(active.hub.lastTelemetryAt) + " · " +
-          active.stats.availableVehicles + " xe khả dụng · " + active.stats.freeSlots + " ô trống",
+          active.stats.availableVehicles + " xe khả dụng · " + active.stats.freeSharedSlots +
+          " chỗ trả xe dùng chung · " + active.stats.freePrivateSlots + " ô đỗ cá nhân trống",
           badge(active.stats.online ? "ONLINE" : "OFFLINE"))}
         <p class="subhead">Phương tiện tại Hub (${activeVehicles.length + parkedPrivate.length})</p>
         <div class="hub-detail-list">${activeVehicleList}</div>

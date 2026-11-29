@@ -201,7 +201,7 @@ function landingView(state, summary) {
       <div class="landing-metrics">
         <div><small>Mobility Hubs</small><strong>${String(state.hubs.length).padStart(2, "0")} Trạm chính</strong><span class="green-text">● ${summary.hubs} đang hoạt động</span></div>
         <div><small>Xe điện sẵn sàng</small><strong class="accent-text">${summary.vehicles} / ${state.vehicles.length} Xe</strong><span>Sẵn sàng phục vụ</span></div>
-        <div><small>Ô đỗ còn trống</small><strong>${summary.slots} / ${state.slots.length} Ô</strong><span>Vị trí đỗ tại Hub</span></div>
+        <div><small>Tổng ô còn trống</small><strong>${summary.slots} / ${state.slots.length} Ô</strong><span>Chỗ trả xe dùng chung và ô đỗ cá nhân</span></div>
         <div><small>Cổng sạc khả dụng</small><strong class="green-text">${summary.ports} / ${state.ports.length} Cổng</strong><span>Đang sẵn sàng</span></div>
       </div>
       <div class="landing-actions">
@@ -228,7 +228,7 @@ function statusBar(state, summary, routeKey) {
   const hint = routeHints[routeKey] || "Sẵn sàng: Chọn Hub hoặc chức năng bên trái để thao tác.";
   return `<div class="status-bar"><div class="status-pills">
     <span>${icon("bike", 14)} <span>XE KHẢ DỤNG: <strong>${summary.vehicles}</strong></span></span>
-    <span>${icon("park", 14)} <span>Ô ĐỖ TRỐNG: <strong>${summary.slots}</strong>/${state.slots.length}</span></span>
+    <span title="Tổng chỗ trả xe dùng chung và ô đỗ cá nhân còn trống tại các Hub trực tuyến">${icon("park", 14)} <span>TỔNG Ô TRỐNG: <strong>${summary.slots}</strong>/${state.slots.length}</span></span>
     <span>${icon("plug", 14)} <span>CỔNG SẠC SẴN SÀNG: <strong>${summary.ports}</strong>/${state.ports.length}</span></span>
     <span>${icon("navigation", 14)} <span>HUB TRỰC TUYẾN: <strong>${summary.hubs}</strong>/${state.hubs.length}</span></span>
   </div><p class="status-message">${esc(hint)}</p></div>`;

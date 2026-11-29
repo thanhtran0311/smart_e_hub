@@ -120,8 +120,21 @@ try {
   await authenticate("student01");
   await page.getByRole("heading", { name: "Bản đồ mạng lưới Hub" }).waitFor();
   assert.equal(await page.locator(".map-pin").count(), 5);
+  const bkPin = page.locator('.map-pin[value="H-04"]');
+  assert.match(await bkPin.innerText(), /10 xe khả dụng/);
+  assert.match(await bkPin.innerText(), /0 chỗ trả xe dùng chung/);
+  assert.match(await bkPin.innerText(), /1 ô đỗ cá nhân trống/);
+  await bkPin.click();
+  const resource = (label) => page.locator(".hub-resource").filter({ hasText: label });
+  assert.equal(await resource("Chỗ trả xe dùng chung").locator("strong").innerText(), "0/10");
+  assert.equal(await resource("Ô đỗ cá nhân").locator("strong").innerText(), "1/1");
   if (process.env.DEMO_SCREENSHOT)
     await page.screenshot({ path: process.env.DEMO_SCREENSHOT });
+  await page.locator('.map-pin[value="H-01"]').click();
+  await page.locator(".battery-filter").click();
+  assert.match(await page.locator('.map-pin[value="H-01"]').innerText(), /8 xe khả dụng/);
+  await page.locator(".hub-resources").getByText(/xe phù hợp bộ lọc/).waitFor();
+  await page.locator(".battery-filter").click();
   await page.locator("#query").fill("Metro");
   assert.equal(await page.locator(".hub-choice").count(), 1);
   await page.locator("#query").fill("");
@@ -131,6 +144,11 @@ try {
   assert.equal(await page.locator(".hub-choice").count(), 1);
   await page.locator("select[name=nearbyHub]").selectOption("");
   await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await bkPin.click();
+  if (process.env.DEMO_SCREENSHOT)
+    await page.screenshot({ path: process.env.DEMO_SCREENSHOT.replace(/\.png$/i, "-mobile.png"), fullPage: true });
+  await page.locator('.map-pin[value="H-01"]').click();
   await previewVehicle(page, "E-102").click();
   assert.equal((await state()).reservations.some((row) => row.vehicleId === "E-102"), false);
   await confirmVehicle(page).click();
@@ -142,6 +160,13 @@ try {
   assert.equal((await state()).trips.at(-1).departed, true);
   await page.reload();
   await assertStudentProfile();
+  const returnHubs = panel("requestReturn").locator("[name=hubId]");
+  assert.match(await returnHubs.locator('[value="H-04"]').innerText(), /Không nhận trả: Hết chỗ trả xe dùng chung.*1 ô cá nhân trống/);
+  assert.equal(await returnHubs.locator('[value="H-04"]').isDisabled(), true);
+  assert.match(await returnHubs.locator('[value="H-05"]').innerText(), /Hub mất kết nối/);
+  assert.equal(await returnHubs.locator('[value="H-05"]').isDisabled(), true);
+  assert.equal(await returnHubs.inputValue(), "H-02");
+  assert.equal(await returnHubs.locator('[value="H-02"]').isDisabled(), false);
   await panel("requestReturn").locator("[name=hubId]").selectOption("H-02");
   await send("requestReturn");
   await send("lockReturn");
@@ -150,6 +175,8 @@ try {
   console.log("PASS · tra cứu, đặt, mở khóa, rời ô, tải lại, trả xe");
 
   await link("student/hub-search");
+  assert.match(await page.locator('.map-pin[value="H-01"]').innerText(), /7 xe khả dụng/);
+  assert.match(await page.locator('.map-pin[value="H-02"]').innerText(), /2 xe khả dụng/);
   await page.locator(".hub-choice[value='H-03']").click();
   await previewVehicle(page, "E-304").click();
   await confirmVehicle(page).click();

@@ -53,18 +53,25 @@ function hubInspector(s, hub, stats, vehicles, user, hasFilter) {
   </div>
   <div class="hub-resources">
     ${resourceCard(
-      "Xe chia sẻ",
+      "Xe khả dụng",
       "bike",
-      vehicles.length,
-      hasFilter ? stats.totalAvailable : 0,
-      hasFilter ? "Phù hợp bộ lọc" : "Khả dụng (Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "%)",
+      stats.availableVehicles,
+      0,
+      !stats.online ? "Dữ liệu cũ · Hub mất kết nối"
+        : hasFilter ? vehicles.length + " xe phù hợp bộ lọc"
+        : "Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "% · Sẵn sàng cho thuê",
       "hub-bikes",
     )}
-    ${resourceCard("Ô đỗ trống", "park", stats.freeSlots, stats.totalSlots, "Sẵn sàng nhận xe")}
+    ${resourceCard("Chỗ trả xe dùng chung", "park", stats.freeSharedSlots, stats.totalSharedSlots,
+      !stats.online ? "Dữ liệu cũ · Chưa nhận trả xe"
+        : stats.freeSharedSlots ? "Chỗ trống có thể giữ để trả xe" : "Chưa có chỗ nhận trả khả dụng")}
+    ${resourceCard("Ô đỗ cá nhân", "park", stats.freePrivateSlots, stats.totalPrivateSlots,
+      !stats.online ? "Dữ liệu cũ · Hub mất kết nối" : "Ô trống dành cho xe cá nhân")}
     ${resourceCard("Cổng sạc", "plug", stats.freePorts, stats.totalPorts, "Cổng sạc tại Hub", "hub-ports")}
   </div>
+  <p class="muted hub-count-note">Xe khả dụng giảm khi được đặt giữ và tăng khi hoàn tất trả xe đủ điều kiện. Ô đỗ cá nhân dành riêng cho xe cá nhân.</p>
   <section class="hub-vehicles">
-    <div class="section-head"><h3>Phương tiện tại trạm</h3><span class="soft-label">${vehicles.length} xe sẵn sàng</span></div>
+    <div class="section-head"><h3>Xe khả dụng tại trạm</h3><span class="soft-label">${vehicles.length} ${hasFilter ? "xe phù hợp bộ lọc" : "xe khả dụng"}</span></div>
     <div class="vehicle-list">${vehicles.map((vehicle) => vehicleCard(vehicle, user)).join("") || empty("Chưa có xe đủ điều kiện đặt tại Hub này.")}</div>
   </section>
   <section class="reservation-summary">
@@ -90,15 +97,7 @@ export function searchView(s, user, ui, now = Date.now()) {
   const hasFilter = Boolean(ui.type || ui.high);
   const filtered = snapshots.filter((row) => !hasFilter || row.vehicles.length);
   const selected = filtered.find(({ hub }) => hub.id === ui.hubId) || filtered[0];
-  const hubs = filtered.map(({ hub, vehicles }) => {
-    const metrics = hubMetrics(s, hub.id, now);
-    return {
-      hub,
-      stats: hasFilter
-        ? { ...metrics, availableVehicles: vehicles.length, totalAvailable: metrics.availableVehicles }
-        : metrics,
-    };
-  });
+  const hubs = filtered.map(({ hub }) => ({ hub, stats: hubMetrics(s, hub.id, now) }));
   const active = hubs.find(({ hub }) => hub.id === selected?.hub.id);
   const firstHub = s.hubs[0];
   return `<section class="explorer" aria-labelledby="explorer-title">

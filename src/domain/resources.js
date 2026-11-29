@@ -32,6 +32,8 @@ export function hubMetrics(state, hubId, now) {
   const online = isHubOnline(state, hubId, now);
   const occupiedSlots = slots.filter((row) => row.vehicleId || row.sensorOccupied).length;
   const freeSlots = Hub.prototype.getEmptySpaceCount.call(hub, slots);
+  const sharedSlots = slots.filter((slot) => slot.type === "SHARED");
+  const privateSlots = slots.filter((slot) => slot.type === "PRIVATE");
   const occupancyRatio = slots.length ? occupiedSlots / slots.length : 0;
   const measured = now - hub.measuredPowerAt <= state.config.params.TELEMETRY_TIMEOUT_SEC * 1000;
   const relayPower = ports.filter((row) => row.relayOn || row.sensorRelayOn)
@@ -54,6 +56,10 @@ export function hubMetrics(state, hubId, now) {
     occupancyRatio,
     totalPorts: ports.length,
     freeSlots,
+    totalSharedSlots: sharedSlots.length,
+    freeSharedSlots: Hub.prototype.getEmptySpaceCount.call(hub, sharedSlots),
+    totalPrivateSlots: privateSlots.length,
+    freePrivateSlots: Hub.prototype.getEmptySpaceCount.call(hub, privateSlots),
     freePorts: ports.filter((row) => !row.blocked && !row.sensorOffline && row.status === "AVAILABLE")
       .length,
     online,

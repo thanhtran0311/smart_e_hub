@@ -42,5 +42,8 @@ Khôi phục seed trước mỗi nhóm nếu muốn có trạng thái ban đầu
 | M36 | CHG-01-01 gặp lỗi ngắt sạc | Operator yêu cầu ngắt điện, student02 rút cáp rồi Operator cách ly | Ghi mã lỗi/lệnh, chỉ cách ly sau xác nhận ngắt và rút |
 | M37 | Cảm biến ô/cổng chưa đăng ký | Phát gói hợp lệ, tăng hai phút, phát gói mới | Timeout riêng cảm biến, Hub vẫn trực tuyến và cảm biến phục hồi từ gói mới |
 | M38 | What-if đã có đề xuất chuyển hướng | Lưu mẫu, chạy lại, áp dụng đề xuất rồi mở Thông báo bằng Sinh viên | Hiện dự báo xe, ô, sạc và thông báo đúng người nhận |
+| M39 | Seed mới, H-04 còn một ô cá nhân | Chọn Bách khoa trên bản đồ, rồi mở danh sách Hub trả xe khi có chuyến | Ghim và chi tiết ghi 0 chỗ trả dùng chung, 1 ô cá nhân; Hub nhận trả bị vô hiệu hóa kèm lý do hết chỗ dùng chung |
+| M40 | H-05 mất kết nối, Hub khác quá hạn dữ liệu | Mở danh sách Hub nhận trả | Có lý do mất kết nối/quá hạn ngay trong option; chỉ chọn Hub còn chỗ dùng chung và dữ liệu hiện hành |
+| M41 | Metro có 8 xe khả dụng, KTX A có 1 | Đặt xe Metro, nhận và hoàn tất trả tại KTX A | Map Metro còn 7, KTX A tăng lên 2; bộ lọc pin chỉ đổi danh sách phù hợp, không đổi định nghĩa số xe trên ghim |
 
 Các ca cạnh tranh version, ghi localStorage lỗi và rollback được kiểm tra tự động bằng Node trong student.test.mjs, operator.test.mjs và store.test.mjs. Kết quả kiểm tra thực tế được ghi trong docs/final/verification.md.

@@ -114,11 +114,12 @@ export function select(name, items, current) {
     '">' +
     items
       .map(
-        ([v, t, version]) =>
+        ([v, t, version, disabled]) =>
           '<option value="' +
           esc(v) +
           '" ' +
           (version === undefined ? "" : 'data-version="' + esc(version) + '" ') +
+          (disabled ? "disabled " : "") +
           (String(v) === String(current) ? "selected" : "") +
           ">" +
           esc(t) +

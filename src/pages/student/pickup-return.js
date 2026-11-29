@@ -13,7 +13,7 @@ import {
   simBox,
   fillCodeButton,
 } from "../../components/ui.js";
-import { slotAvailable } from "../../domain/resources.js";
+import { hubMetrics, isHubOnline, slotAvailable } from "../../domain/resources.js";
 import { ChargingSessionService } from "../../application/charging.js";
 import { TripService } from "../../application/student.js";
 import { Trip } from "../../domain/entities.js";
@@ -123,7 +123,20 @@ function pickupCard(s, r) {
   );
 }
 
-function journeyCard(s, t) {
+function returnHubChoice(hub, stats) {
+  let reason = "";
+  if (hub.offline) reason = "Hub mất kết nối";
+  else if (!stats.online) reason = "Dữ liệu Hub quá hạn";
+  else if (!stats.totalSharedSlots) reason = "Không có khu trả xe dùng chung";
+  else if (!stats.freeSharedSlots) reason = "Hết chỗ trả xe dùng chung";
+  const label = reason
+    ? hub.name + " — Không nhận trả: " + reason +
+      (stats.online && stats.freePrivateSlots ? " (còn " + stats.freePrivateSlots + " ô cá nhân trống)" : "")
+    : hub.name + " — " + stats.freeSharedSlots + " chỗ trả xe dùng chung";
+  return [hub.id, label, undefined, Boolean(reason)];
+}
+
+function journeyCard(s, t, now) {
   const identity = hidden("tripId", t.id);
   let body = "";
   if (!t.departed)
@@ -131,18 +144,12 @@ function journeyCard(s, t) {
       stepHint("Bước 4/4 · Đưa xe rời ô đỗ", "Đưa xe ra khỏi ô nguồn. Ô đỗ chỉ được giải phóng khi cảm biến xác nhận xe rời vị trí.") +
       simBox("Mô phỏng cảm biến IoT", button("Cảm biến xác nhận xe rời ô", "leaveSlot", { tripId: t.id }));
   else if (t.status === "ACTIVE") {
-    const available = s.hubs.filter(
-      (h) =>
-        !h.offline &&
-        s.slots.some(
-          (slot) =>
-            slot.hubId === h.id &&
-            slot.type === "SHARED" &&
-            slotAvailable(s, slot),
-        ),
-    );
+    const choices = s.hubs.map((hub) => returnHubChoice(hub, hubMetrics(s, hub.id, now)));
+    const available = choices.filter((choice) => !choice[3]);
+    const selected = available.find(([id]) => id !== t.pickupHubId)?.[0] || available[0]?.[0] || "";
+    if (!available.length) choices.unshift(["", "Chưa có Hub nhận trả xe", undefined, true]);
     body =
-      stepHint("Trả xe 1/3 · Chọn Hub đích", "Chọn Hub đang hoạt động và còn chỗ trống để giữ chốt trả xe.") +
+      stepHint("Trả xe 1/3 · Chọn Hub đích", "Chọn Hub còn chỗ trả xe dùng chung. Hub chưa nhận trả được ghi rõ lý do trong danh sách.") +
       form(
         "requestReturn",
         identity +
@@ -150,13 +157,13 @@ function journeyCard(s, t) {
             "Hub muốn trả xe",
             select(
               "hubId",
-              s.hubs.map((h) => [h.id, h.name]),
-              available.find((h) => h.id !== t.pickupHubId)?.id ||
-                available[0]?.id,
+              choices,
+              selected,
             ),
           ) +
-          submit("Giữ chỗ trả xe"),
-      );
+          '<button class="btn primary" type="submit"' + (available.length ? "" : " disabled") + '>Giữ chỗ trả xe</button>',
+      ) +
+      (available.length ? "" : empty("Chưa có Hub đủ điều kiện nhận trả. Hãy chờ chỗ trống hoặc liên hệ vận hành để được hỗ trợ."));
   } else if (t.status === "RETURN_PENDING") {
     body =
       stepHint("Trả xe 2/3 · Đưa xe vào chốt & khóa", "Đưa xe vào đúng chốt đã giữ, kiểm tra mã và xác minh khóa an toàn.") +
@@ -183,7 +190,7 @@ function journeyCard(s, t) {
         identity +
           field("Chốt trả thay thế", select("slotId", s.slots.filter((slot) =>
             slot.type === "SHARED" && slotAvailable(s, slot) &&
-            s.hubs.some((hub) => hub.id === slot.hubId && !hub.offline)
+            isHubOnline(s, slot.hubId, now)
           ).map((slot) => [slot.id, slot.id + " · " + s.hubs.find((hub) => hub.id === slot.hubId).name]))) +
           submit("Giữ chốt trả khác", "secondary"),
       ) + "</details>";
@@ -234,7 +241,7 @@ export function tripView(s, user, now = Date.now()) {
     .join("");
   const journeys = trips
     .filter((t) => t.status !== "COMPLETED")
-    .map((t) => journeyCard(s, t))
+    .map((t) => journeyCard(s, t, now))
     .join("");
   return (
     '<div class="page-heading"><div><h1>Nhận &amp; Trả xe dùng chung</h1><p>Nhận xe đã giữ và xác nhận trả xe tại Hub đích.</p></div></div><div class="grid trip-columns">' +

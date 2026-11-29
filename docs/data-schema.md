@@ -8,6 +8,7 @@ Các tệp JSON là dữ liệu khởi tạo chỉ đọc. `loadStore()` nạp 2
 - Tham chiếu chéo **chỉ bằng `xxxId`** (không lồng object của file khác).
 - Trong seed, `@now` là lúc khởi tạo demo, `@now+75m` là 75 phút sau đó. Khi nạp hoặc reset, bộ lưu trữ chuyển các giá trị này thành số mili giây Unix. Khi tải lại, các thời điểm đã lưu được giữ nguyên. Tiền tính bằng đồng, pin theo phần trăm, công suất theo kW và điện năng theo kWh.
 - **Không lưu số liệu tự tính** (`slotsFree`, `chargersFree`, `avgBattery`, `status` của Hub). Các số này phải tính từ `parking-spaces`, `charging-points`, `vehicles`.
+- `hubMetrics` tính riêng `freeSharedSlots` / `totalSharedSlots` cho chỗ trả xe dùng chung và `freePrivateSlots` / `totalPrivateSlots` cho ô đỗ cá nhân. `freeSlots` vẫn là tổng ô còn trống của cả hai loại. Ô đã giữ, bị chặn hoặc chưa có xác nhận cảm biến an toàn không được tính là khả dụng.
 - Xe dùng chung, ô, cổng và lịch sạc giữ `version` và `updatedAt` để kiểm tra lại khi xác nhận giao dịch. Mẫu đặt gửi version của tài nguyên đang hiển thị.
 - [Mã trạng thái](../src/utils/status.js) định nghĩa giá trị trong snapshot và nhóm trạng thái dùng chung. [Ánh xạ lớp](submission-3/class-model-fixes.md) đối chiếu với tên trong PDF.
 - Các ngưỡng nghiệp vụ chính và tham số mô phỏng nằm trong `config.json`.

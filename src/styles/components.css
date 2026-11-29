@@ -537,6 +537,7 @@ tbody tr:has(.active-hub) { background: var(--blue-50); }
   --pin-top: 68%;
 }
 .map-pin b, .map-pin small { display: block; }
+.map-pin > span:last-child { min-width: 0; }
 .map-pin b { font-size: var(--text-sm); }
 .map-pin small { font-size: var(--text-xs); }
 .map-pin .status-dot {
@@ -606,7 +607,7 @@ tbody tr:has(.active-hub) { background: var(--blue-50); }
 .hub-overview p .icon { color: var(--accent-hover); }
 .hub-resources {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .hub-resource {
@@ -642,6 +643,7 @@ tbody tr:has(.active-hub) { background: var(--blue-50); }
   display: block;
   font-size: var(--text-2xs);
 }
+.hub-count-note { font-size: var(--text-xs); line-height: 1.5; }
 .hub-bikes strong { color: var(--accent); }
 .hub-ports .icon { color: var(--green-600); }
 .hub-vehicles h3 {
@@ -881,7 +883,7 @@ dialog::backdrop {
 @media (max-width: 639px) {
   .telemetry-controls .action-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .explorer > .map-area {
-    min-height: 418px;
+    min-height: 560px;
     padding: var(--space-3);
   }
   .map-pins { inset: 96px var(--space-3) 60px; }
