@@ -156,6 +156,11 @@ export class OperationalStore {
       userId: this.#sessionStorage ? this.#sessionStorage.getItem(sessionKey) : saved.userId,
       hubs: saved.hubs.map((hub) => {
         const origin = this.#seed.hubs.find((row) => row.id === hub.id);
+        // Upgrade the untouched offline seed; explicit telemetry changes bump the version.
+        if (hub.id === "H-05" && hub.offline && hub.version === 1 && origin?.offline === false) {
+          const time = this.#clock() + saved.offsetMs;
+          Object.assign(hub, { offline: false, lastTelemetryAt: time, updatedAt: time, version: 2 });
+        }
         return { lat: origin?.lat, lon: origin?.lon, ...hub };
       }),
     })));
@@ -180,7 +185,7 @@ export class OperationalStore {
               await sharedSnapshot(key, JSON.stringify({ ...this.#state, userId: null }));
             } catch (error) {
               this.#state = before;
-              throw error;
+              throw new Error("Không lưu được trạng thái demo. Kiểm tra dung lượng hoặc quyền lưu trữ.", { cause: error });
             }
           }
         }
@@ -247,6 +252,11 @@ export class OperationalStore {
       const next = cloneOperationalState(this.state);
       const value = change(next, this.now());
       if (value?.then) throw new Error("Giao dịch phải kết thúc đồng bộ.");
+      for (const logKey of ["telemetry", "audit"]) {
+        if (Array.isArray(next[logKey]) && next[logKey].length > 250) {
+          next[logKey].splice(0, next[logKey].length - 250);
+        }
+      }
       next.revision++;
       this.#persist(next);
       return value;

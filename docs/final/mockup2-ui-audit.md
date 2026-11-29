@@ -31,6 +31,8 @@ Màu, typography, khoảng cách, bo góc và bóng dùng chung nằm trong [bas
 
 ## Khác biệt theo màn hình và ảnh giao diện hiện tại
 
+Ghi chú ngày 29/11/2026: các ảnh bên dưới lưu giao diện của đợt đối chiếu trước. Bản demo hiện tại đã bỏ ví và tiền cọc; chi phí sạc chỉ hiển thị là ước tính giả lập.
+
 Ảnh chụp trực tiếp từ ứng dụng trên Microsoft Edge. Bản desktop dùng khung **1365 × 920**. Bản di động rộng **390 px** chụp toàn bộ nội dung cuộn dọc, riêng hộp thoại đăng nhập dùng khung **390 × 844**.
 
 Ảnh các màn nghiệp vụ có dữ liệu phát sinh từ thao tác trong kịch bản demo. Cột mô tả ghi lại các thay đổi so với giao diện trước đợt đối chiếu. [Kịch bản demo](demo-script.md)

@@ -9,8 +9,11 @@ import {
   select,
   time,
   empty,
+  stepHint,
+  simBox,
+  fillCodeButton,
 } from "../../components/ui.js";
-import { slotAvailable } from "../../domain/resources.js";
+import { hubMetrics, isHubOnline, slotAvailable } from "../../domain/resources.js";
 import { ChargingSessionService } from "../../application/charging.js";
 import { TripService } from "../../application/student.js";
 import { Trip } from "../../domain/entities.js";
@@ -42,16 +45,28 @@ function heading(id, status, detail) {
 
 function pickupConfirmation(s, r, params, identity) {
   if (r.status === "UNLOCKED")
-    return button("Xác nhận đã nhận xe", "confirmPickup", params);
+    return (
+      stepHint("Bước 3/4 · Kiểm tra xe & nhận", "Xe đã mở khóa. Kiểm tra an toàn rồi xác nhận bắt đầu chuyến.") +
+      button("Xác nhận đã nhận xe", "confirmPickup", params)
+    );
   const connection = ChargingSessionService.chargingConnection(s, r.vehicleId);
   if (!connection)
-    return form("unlockAck", identity + outcome() + submit("Nhận phản hồi mở khóa"));
+    return (
+      stepHint("Bước 2/4 · Mở khóa thiết bị", "Gửi lệnh mở khóa chốt và nhận phản hồi từ bộ điều khiển xe.") +
+      form("unlockAck", identity + simBox("Mô phỏng thiết bị / IoT", outcome()) + submit("Nhận phản hồi mở khóa"))
+    );
   const { schedule, port } = connection;
   if (schedule?.status === "CHARGING")
-    return form("stopChargingSafely", identity + outcome() + submit("Yêu cầu ngắt sạc an toàn"));
+    return (
+      stepHint("Bước 2/4 · Ngắt sạc an toàn", "Xe đang cắm sạc tại cổng. Cần ngắt điện an toàn trước khi rút cáp.") +
+      form("stopChargingSafely", identity + simBox("Mô phỏng thiết bị / IoT", outcome()) + submit("Yêu cầu ngắt sạc an toàn"))
+    );
   if (["STOPPED", "PLUGGED"].includes(schedule?.status) && port &&
       !port.relayOn && !port.sensorRelayOn && !port.sensorOffline)
-    return button("Cảm biến xác nhận đã rút cáp", "disconnectPickupCharger", params);
+    return (
+      stepHint("Bước 2/4 · Rút cáp sạc", "Nguồn sạc đã ngắt. Xác nhận cảm biến đã rút cáp để tiếp tục mở khóa xe.") +
+      simBox("Mô phỏng cảm biến IoT", button("Cảm biến xác nhận đã rút cáp", "disconnectPickupCharger", params))
+    );
   return '<p class="muted">Cần đối soát cổng sạc trước khi mở khóa.</p>';
 }
 
@@ -61,6 +76,7 @@ function pickupCard(s, r) {
   let action;
   if (confirmed.includes(r.status)) {
     action =
+      stepHint("Bước 1/4 · Xác nhận xe tại Hub", "Nhập hoặc quét mã hiển thị trên xe (" + r.vehicleId + ") để bắt đầu nhận xe.") +
       form(
         "beginPickup",
         identity +
@@ -70,6 +86,7 @@ function pickupCard(s, r) {
               esc(r.vehicleId) +
               '">',
           ) +
+          fillCodeButton("code", r.vehicleId, "Điền mã xe") +
           submit("Bắt đầu nhận xe", "primary", "unlock"),
       ) + button("Hủy giữ xe", "cancelBooking", params, "secondary") +
       '<details><summary>Ghi lý do hủy</summary>' + form("cancelBooking", identity +
@@ -106,75 +123,93 @@ function pickupCard(s, r) {
   );
 }
 
-function journeyCard(s, t) {
+function returnHubChoice(hub, stats) {
+  let reason = "";
+  if (hub.offline) reason = "Hub mất kết nối";
+  else if (!stats.online) reason = "Dữ liệu Hub quá hạn";
+  else if (!stats.totalSharedSlots) reason = "Không có khu trả xe dùng chung";
+  else if (!stats.freeSharedSlots) reason = "Hết chỗ trả xe dùng chung";
+  const label = reason
+    ? hub.name + " — Không nhận trả: " + reason +
+      (stats.online && stats.freePrivateSlots ? " (còn " + stats.freePrivateSlots + " ô cá nhân trống)" : "")
+    : hub.name + " — " + stats.freeSharedSlots + " chỗ trả xe dùng chung";
+  return [hub.id, label, undefined, Boolean(reason)];
+}
+
+function journeyCard(s, t, now) {
   const identity = hidden("tripId", t.id);
   let body = "";
   if (!t.departed)
-    body = button("Cảm biến xác nhận xe rời ô", "leaveSlot", { tripId: t.id });
+    body =
+      stepHint("Bước 4/4 · Đưa xe rời ô đỗ", "Đưa xe ra khỏi ô nguồn. Ô đỗ chỉ được giải phóng khi cảm biến xác nhận xe rời vị trí.") +
+      simBox("Mô phỏng cảm biến IoT", button("Cảm biến xác nhận xe rời ô", "leaveSlot", { tripId: t.id }));
   else if (t.status === "ACTIVE") {
-    const available = s.hubs.filter(
-      (h) =>
-        !h.offline &&
-        s.slots.some(
-          (slot) =>
-            slot.hubId === h.id &&
-            slot.type === "SHARED" &&
-            slotAvailable(s, slot),
-        ),
-    );
-    body = form(
-      "requestReturn",
-      identity +
-        field(
-          "Hub muốn trả xe",
-          select(
-            "hubId",
-            s.hubs.map((h) => [h.id, h.name]),
-            available.find((h) => h.id !== t.pickupHubId)?.id ||
-              available[0]?.id,
-          ),
-        ) +
-        submit("Giữ chỗ trả xe"),
-    );
+    const choices = s.hubs.map((hub) => returnHubChoice(hub, hubMetrics(s, hub.id, now)));
+    const available = choices.filter((choice) => !choice[3]);
+    const selected = available.find(([id]) => id !== t.pickupHubId)?.[0] || available[0]?.[0] || "";
+    if (!available.length) choices.unshift(["", "Chưa có Hub nhận trả xe", undefined, true]);
+    body =
+      stepHint("Trả xe 1/3 · Chọn Hub đích", "Chọn Hub còn chỗ trả xe dùng chung. Hub chưa nhận trả được ghi rõ lý do trong danh sách.") +
+      form(
+        "requestReturn",
+        identity +
+          field(
+            "Hub muốn trả xe",
+            select(
+              "hubId",
+              choices,
+              selected,
+            ),
+          ) +
+          '<button class="btn primary" type="submit"' + (available.length ? "" : " disabled") + '>Giữ chỗ trả xe</button>',
+      ) +
+      (available.length ? "" : empty("Chưa có Hub đủ điều kiện nhận trả. Hãy chờ chỗ trống hoặc liên hệ vận hành để được hỗ trợ."));
   } else if (t.status === "RETURN_PENDING") {
-    body = form(
-      "lockReturn",
-      identity +
-        field(
-          "Mã xe tại chốt",
-          '<input required name="vehicleId" value="' + esc(t.vehicleId) + '">',
-        ) +
-        field(
-          "Mã ô trả",
-          '<input required name="slotId" value="' + esc(t.returnSlotId) + '">',
-        ) +
-        field("Cảm biến chốt trả", select("dockEvidence", [["occupied", "Xác nhận xe đã vào chốt"], ["missing", "Chưa có bằng chứng"]])) +
-        outcome() +
-        submit("Xác minh chốt & khóa xe", "success", "lock"),
-    ) + '<details><summary>Đổi chốt trả xe</summary>' +
+    body =
+      stepHint("Trả xe 2/3 · Đưa xe vào chốt & khóa", "Đưa xe vào đúng chốt đã giữ, kiểm tra mã và xác minh khóa an toàn.") +
+      form(
+        "lockReturn",
+        identity +
+          field(
+            "Mã xe tại chốt",
+            '<input required name="vehicleId" value="' + esc(t.vehicleId) + '">',
+          ) +
+          field(
+            "Mã ô trả",
+            '<input required name="slotId" value="' + esc(t.returnSlotId) + '">',
+          ) +
+          simBox(
+            "Mô phỏng cảm biến & khóa chốt",
+            field("Cảm biến chốt trả", select("dockEvidence", [["occupied", "Xác nhận xe đã vào chốt"], ["missing", "Chưa có bằng chứng"]])) +
+              outcome(),
+          ) +
+          submit("Xác minh chốt & khóa xe", "success", "lock"),
+      ) + '<details><summary>Đổi chốt trả xe</summary>' +
       form(
         "requestReturn",
         identity +
           field("Chốt trả thay thế", select("slotId", s.slots.filter((slot) =>
             slot.type === "SHARED" && slotAvailable(s, slot) &&
-            s.hubs.some((hub) => hub.id === slot.hubId && !hub.offline)
+            isHubOnline(s, slot.hubId, now)
           ).map((slot) => [slot.id, slot.id + " · " + s.hubs.find((hub) => hub.id === slot.hubId).name]))) +
           submit("Giữ chốt trả khác", "secondary"),
       ) + "</details>";
   } else {
-    body = form(
-      "finishReturn",
-      identity +
-        field(
-          "Tình trạng sau chuyến",
-          select("issue", [
-            ["", "Bình thường"],
-            ["true", "Cần kiểm tra kỹ thuật"],
-          ]),
-        ) +
-        field("Mô tả sự cố (tùy chọn)", '<input name="issueDescription" maxlength="240">') +
-        submit("Đối soát & hoàn tất chuyến", "success", "check"),
-    );
+    body =
+      stepHint("Trả xe 3/3 · Đối soát & hoàn tất", "Ghi nhận tình trạng xe sau chuyến (nếu có sự cố) rồi chốt hoàn tất hành trình.") +
+      form(
+        "finishReturn",
+        identity +
+          field(
+            "Tình trạng sau chuyến",
+            select("issue", [
+              ["", "Bình thường"],
+              ["true", "Cần kiểm tra kỹ thuật"],
+            ]),
+          ) +
+          field("Mô tả sự cố (tùy chọn)", '<input name="issueDescription" maxlength="240">') +
+          submit("Đối soát & hoàn tất chuyến", "success", "check"),
+      );
   }
   return (
     '<article class="record">' +
@@ -206,7 +241,7 @@ export function tripView(s, user, now = Date.now()) {
     .join("");
   const journeys = trips
     .filter((t) => t.status !== "COMPLETED")
-    .map((t) => journeyCard(s, t))
+    .map((t) => journeyCard(s, t, now))
     .join("");
   return (
     '<div class="page-heading"><div><h1>Nhận &amp; Trả xe dùng chung</h1><p>Nhận xe đã giữ và xác nhận trả xe tại Hub đích.</p></div></div><div class="grid trip-columns">' +

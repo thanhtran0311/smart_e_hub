@@ -95,18 +95,6 @@
 .pickup-panel > h2 { color: var(--accent); }
 .return-panel > h2 { color: var(--green-700); }
 .trip-columns > .panel { align-self: stretch; }
-.wallet-pill {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  padding: var(--space-2) 14px;
-  font-size: var(--text-sm);
-}
-.wallet-pill .icon, .wallet-pill strong { color: var(--accent); }
-.wallet-pill small { display: block; }
 .empty {
   padding: var(--space-3);
   background: var(--surface-soft);
@@ -116,6 +104,74 @@
   line-height: 1.5;
 }
 .empty + .btn { margin-top: var(--space-3); }
+.step-guide {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--blue-50);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.step-guide strong {
+  display: block;
+  color: var(--accent);
+}
+.step-guide p {
+  margin-top: 2px;
+  color: var(--slate-700);
+}
+.sim-box {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--slate-300);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.sim-tag {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--slate-600);
+}
+.power-panel .sim-box {
+  margin-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.power-panel .sim-box .sim-tag { flex: 1 0 100%; }
+.fill-code {
+  justify-self: start;
+  padding: 2px var(--space-2);
+  min-height: 26px;
+  font-size: var(--text-xs);
+  color: var(--accent);
+  background: var(--blue-50);
+}
+.subhead {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+}
+.parking-columns details > summary {
+  display: inline-block;
+  margin-top: var(--space-2);
+  padding: 5px 10px;
+  border: 1px solid var(--blue-200);
+  border-radius: var(--radius-md);
+  background: var(--blue-50);
+  color: var(--accent);
+  font-weight: 600;
+}
 .panel-info {
   border-color: var(--blue-200);
   background: var(--blue-50);
@@ -145,6 +201,13 @@
 }
 .dashboard-details details { margin: 0; }
 .dashboard-details details > :nth-child(2) { margin-top: var(--space-3); }
+.hub-detail-list {
+  max-height: 220px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.hub-detail-list + .subhead { margin-top: var(--space-3); }
+.hub-detail-list + .row { margin-top: var(--space-3); }
 .telemetry-controls {
   display: flex;
   flex-wrap: wrap;
@@ -305,7 +368,14 @@ table:has(.occupancy) th:nth-child(5) { width: 15%; }
 table:has(.occupancy) td { height: 77px; }
 table:has(.occupancy) th { height: 60px; }
 tbody tr:last-child td { border-bottom: 0; }
-tbody tr:hover { background: var(--surface-soft); }
+tbody tr:has([data-select-hub]) { cursor: pointer; }
+tbody tr:has([data-select-hub]):hover { background: var(--surface-soft); }
+tbody tr:has(.active-hub) { background: var(--blue-50); }
+.hub-row-btn {
+  text-align: left;
+  color: var(--slate-900);
+}
+.hub-row-btn:hover, .hub-row-btn.active-hub { color: var(--accent); }
 .occupancy {
   display: block;
   width: min(112px, 100%);
@@ -467,6 +537,7 @@ tbody tr:hover { background: var(--surface-soft); }
   --pin-top: 68%;
 }
 .map-pin b, .map-pin small { display: block; }
+.map-pin > span:last-child { min-width: 0; }
 .map-pin b { font-size: var(--text-sm); }
 .map-pin small { font-size: var(--text-xs); }
 .map-pin .status-dot {
@@ -536,7 +607,7 @@ tbody tr:hover { background: var(--surface-soft); }
 .hub-overview p .icon { color: var(--accent-hover); }
 .hub-resources {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .hub-resource {
@@ -572,6 +643,7 @@ tbody tr:hover { background: var(--surface-soft); }
   display: block;
   font-size: var(--text-2xs);
 }
+.hub-count-note { font-size: var(--text-xs); line-height: 1.5; }
 .hub-bikes strong { color: var(--accent); }
 .hub-ports .icon { color: var(--green-600); }
 .hub-vehicles h3 {
@@ -652,31 +724,6 @@ tbody tr:hover { background: var(--surface-soft); }
   width: 100%;
   border-color: var(--line);
 }
-.hub-list {
-  display: grid;
-  gap: var(--space-1);
-}
-.hub-list:empty { display: none; }
-.hub-choice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: 6px var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-  text-align: left;
-  font-size: var(--text-sm);
-}
-.hub-choice .icon {
-  margin-left: auto;
-  color: var(--muted);
-}
-.hub-choice[aria-pressed="true"], .hub-choice:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 dialog {
   width: min(448px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -751,6 +798,35 @@ dialog::backdrop {
   border-radius: var(--radius-md);
   font-size: var(--text-base);
 }
+.trip-success-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--green-50);
+  color: var(--green-800);
+}
+.trip-success-message .icon {
+  flex: none;
+  color: var(--green-600);
+}
+.trip-success-details {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+.trip-success-details > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.trip-success-details dt { color: var(--muted); }
+.trip-success-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .demo-footer {
   margin-top: var(--space-6);
   padding-top: var(--space-4);
@@ -811,7 +887,7 @@ dialog::backdrop {
 @media (max-width: 639px) {
   .telemetry-controls .action-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .explorer > .map-area {
-    min-height: 418px;
+    min-height: 560px;
     padding: var(--space-3);
   }
   .map-pins { inset: 96px var(--space-3) 60px; }

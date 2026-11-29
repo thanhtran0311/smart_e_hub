@@ -8,6 +8,7 @@ Các tệp JSON là dữ liệu khởi tạo chỉ đọc. `loadStore()` nạp 2
 - Tham chiếu chéo **chỉ bằng `xxxId`** (không lồng object của file khác).
 - Trong seed, `@now` là lúc khởi tạo demo, `@now+75m` là 75 phút sau đó. Khi nạp hoặc reset, bộ lưu trữ chuyển các giá trị này thành số mili giây Unix. Khi tải lại, các thời điểm đã lưu được giữ nguyên. Tiền tính bằng đồng, pin theo phần trăm, công suất theo kW và điện năng theo kWh.
 - **Không lưu số liệu tự tính** (`slotsFree`, `chargersFree`, `avgBattery`, `status` của Hub). Các số này phải tính từ `parking-spaces`, `charging-points`, `vehicles`.
+- `hubMetrics` tính riêng `freeSharedSlots` / `totalSharedSlots` cho chỗ trả xe dùng chung và `freePrivateSlots` / `totalPrivateSlots` cho ô đỗ cá nhân. `freeSlots` vẫn là tổng ô còn trống của cả hai loại. Ô đã giữ, bị chặn hoặc chưa có xác nhận cảm biến an toàn không được tính là khả dụng.
 - Xe dùng chung, ô, cổng và lịch sạc giữ `version` và `updatedAt` để kiểm tra lại khi xác nhận giao dịch. Mẫu đặt gửi version của tài nguyên đang hiển thị.
 - [Mã trạng thái](../src/utils/status.js) định nghĩa giá trị trong snapshot và nhóm trạng thái dùng chung. [Ánh xạ lớp](submission-3/class-model-fixes.md) đối chiếu với tên trong PDF.
 - Các ngưỡng nghiệp vụ chính và tham số mô phỏng nằm trong `config.json`.
@@ -48,9 +49,9 @@ Các tệp JSON là dữ liệu khởi tạo chỉ đọc. `loadStore()` nạp 2
 | `tariffs.json` | Dữ liệu biểu giá tham chiếu. Demo tính chi phí từ cấu hình hiện hành | UC07 |
 | `teams.json` | Đội vận chuyển và đội kỹ thuật | UC09, UC11 |
 | `reservations.json` | Đơn đặt xe và đơn đặt ô đỗ (`noShow` là cờ, không phải trạng thái) | UC02, UC05 |
-| `trips.json` | Lượt thuê: nhận xe, trả xe, cước giả lập | UC03, UC04 |
+| `trips.json` | Lượt thuê: nhận xe, trả xe và bằng chứng đối soát | UC03, UC04 |
 | `charging-schedules.json` | Lịch sạc (UC06) và hàng đợi của mô-đun lập lịch (UC10) | UC06, UC10 |
-| `charging-sessions.json` | Phiên sạc thực tế: SoC, kW, kWh, chi phí tạm tính | UC07 |
+| `charging-sessions.json` | Phiên sạc mô phỏng: SoC, kW, kWh, chi phí ước tính giả lập | UC07 |
 | `dispatch-orders.json` | Lệnh điều phối luân chuyển | UC09, UC13 |
 | `incidents.json` | Sự cố xe / cổng sạc từ 3 nguồn | UC03, UC04, UC11, UC14 |
 | `work-orders.json` | Phiếu bảo trì và cách ly tài sản | UC11 |
@@ -65,9 +66,13 @@ Các tệp JSON là dữ liệu khởi tạo chỉ đọc. `loadStore()` nạp 2
 
 Snapshot bổ sung `plans`, `deviceCommands` và `sensors`. Phiên schema 1 thiếu các danh sách này được nạp với mảng mặc định. Lệnh thiết bị lưu `id`, `targetId`, `command`, `result`, thời điểm tạo/gửi/hạn/phản hồi và liên kết lịch hoặc kế hoạch khi có. Trạng thái quan sát từ cảm biến ô/cổng được lưu riêng với kết quả giao dịch để giữ bằng chứng đối soát.
 
-Tên tệp và tên collection được ánh xạ tại `src/infrastructure/store.js`. Ví dụ `parking-spaces.json` nạp vào `slots`, `charging-points.json` vào `ports`, `charging-schedules.json` vào `schedules` và `charging-sessions.json` vào `sessions`. Mỗi lần ghi lấy khóa theo origin, đọc lại `ehub_state` và tạo bản nháp từ snapshot mới nhất. Sau commit, các tab cùng origin trong một hồ sơ trình duyệt đọc được bản cập nhật. Phiên đăng nhập lưu riêng theo tab trong `sessionStorage` với khóa `ehub_session_user`.
+Nhật ký `telemetry` và `audit` chỉ giữ 250 bản ghi gần nhất. Bằng chứng trả xe được lưu độc lập tại `trips[].parkingEvidence`, gồm mã sự kiện, chuyến, xe, Hub, ô, thời điểm, nguồn `RETURN_DOCK` và xác nhận có xe. Đối soát vẫn kiểm tra khóa xe, chỗ giữ và quan sát cảm biến mới hơn; việc cắt nhật ký hoặc tải lại không làm mất bằng chứng. Receipt cũ chỉ có `eventId`, `slotId`, `observedAt` vẫn được hỗ trợ.
 
-Góp ý của giảng viên và yêu cầu của bản demo đưa tiền cọc trở lại UC05. Tài khoản lưu `balance` là tổng số dư và `held` là số đang giữ. Số khả dụng bằng `balance - held`. Đơn đỗ lưu chính sách cọc theo lần đặt ở `deposit` và `depositStatus`. UC05 giữ 50.000 đồng cùng giao dịch tạo đơn. Khi nhận ô đúng hạn hoặc hủy hợp lệ, hệ thống giải phóng khoản giữ. Trường hợp quá hạn nhận ô áp dụng quy tắc mất cọc trong demo.
+Mỗi cảm biến lưu `lastSeenAt`, `lastEventId` và `recentEvents` trong snapshot. Mã gói hợp lệ được giữ trong cửa sổ `TELEMETRY_TIMEOUT_SEC`; mốc thời gian mới nhất được giữ cả sau cửa sổ này để từ chối gói cũ hoặc cùng thời điểm. Gói bị bỏ qua không cập nhật tài nguyên hoặc khôi phục kết nối. Khi bàn giao điều phối, cảm biến ô đích đã đăng ký phải trực tuyến và chưa quá hạn; nếu không, lệnh và chỗ giữ được giữ nguyên để thử lại sau telemetry mới.
+
+Tên tệp và tên collection được ánh xạ tại `src/infrastructure/store.js`. Ví dụ `parking-spaces.json` nạp vào `slots`, `charging-points.json` vào `ports`, `charging-schedules.json` vào `schedules` và `charging-sessions.json` vào `sessions`. Snapshot vận hành nằm ở khóa `ehub_state` trong object store `snapshots` của IndexedDB `smart_e_hub`. Lần mở đầu đọc snapshot cũ từ localStorage nếu IndexedDB chưa có dữ liệu. Mỗi lần ghi lấy khóa theo origin, đọc lại snapshot mới nhất và tạo bản nháp. `withExclusive()` chỉ hoàn tất sau khi giao dịch IndexedDB đã commit; lỗi lưu khôi phục snapshot trước đó, popup thành công chờ bước này kết thúc. Các tab cùng origin trong một hồ sơ trình duyệt đọc được bản cập nhật. Phiên đăng nhập lưu riêng theo tab trong `sessionStorage` với khóa `ehub_session_user`.
+
+Demo không có ví, giữ cọc hoặc phạt tiền. Tài khoản lưu thông tin nhận diện và quyền; đơn đỗ chỉ lưu tài nguyên, khung giờ và trạng thái. Khi nạp snapshot cũ, hệ thống bỏ `balance`, `held`, `debt` trên tài khoản, `deposit`, `depositStatus` trên đơn và tham số `PARKING_DEPOSIT_VND`, giữ nguyên các đơn, chuyến và phiên sạc. Chi phí sạc là số ước tính giả lập theo kWh và `CHARGING_RATE_VND_KWH`, không tạo giao dịch thanh toán hoặc thay đổi tài khoản.
 
 Một lịch đỗ có `slotId`, `start` và `end`. Cảm biến ô lưu `vehicleId` và `status`. `holdId` là giữ ô vật lý phục vụ một lượt trả hoặc lệnh điều phối đang diễn ra. Tương tự, lịch sạc tương lai liên kết cổng qua `portId`; việc cắm đầu sạc, đóng relay, dừng phiên và rút đầu cắm được ghi riêng ở UC07.
 
@@ -89,7 +94,6 @@ Một lịch đỗ có `slotId`, `start` và `end`. Cảm biến ô lưu `vehicl
 | TELEMETRY_TIMEOUT | `TELEMETRY_TIMEOUT_SEC` | **60 giây** | UC08, UC14 |
 | CONTROL_TIMEOUT | `CONTROL_TIMEOUT_SEC` | 10 giây | UC07, UC10, UC11 |
 | Khoảng gửi lại chuyển hướng | `REDIRECT_NOTIFICATION_INTERVAL_SEC` | 60 giây/người | UC13 |
-| Tiền cọc đỗ xe | `PARKING_DEPOSIT_VND` | 50.000 đồng | UC05 |
 | Đơn giá điện demo | `CHARGING_RATE_VND_KWH` | 3.000 đồng/kWh | UC07 |
 
 ## Trạng thái `PENDING_CHECK` (Quy ước (d))

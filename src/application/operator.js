@@ -257,6 +257,10 @@ export class DispatchService {
     const arrived = p.success === true || p.success === "true";
     if (arrived) {
       guardHubOnline(s, o.destId, now);
+      const sensor = s.sensors.find((row) => row.id === x.id);
+      check(!x.sensorOffline && (!sensor || (sensor.online &&
+        !sensor.isTimedOut(now, s.config.params.TELEMETRY_TIMEOUT_SEC * 1000))),
+      "Cảm biến ô đích mất kết nối hoặc quá hạn. Chờ telemetry mới trước khi xác nhận bàn giao.");
       check(
         x.holdId === o.id &&
           !x.blocked &&
@@ -665,10 +669,6 @@ export class IncidentService {
     check(b.status === "AFFECTED", "Đặt chỗ đã được xử lý.");
     const originalBooking = { ...b };
     if (p.decision === "CANCELLED") {
-      if (b.depositStatus === "HELD") {
-        byId(s.users, b.userId).held -= b.deposit;
-        b.depositStatus = "RELEASED";
-      }
       for (const child of s.schedules.filter(
         (c) =>
           c.reservationId === b.id &&

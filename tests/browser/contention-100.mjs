@@ -19,7 +19,7 @@ async function runCase(browser, uc) {
         seed.slots.push({ ...seed.slots.find(s => s.id === "P-01-14"), id: "slot-" + i });
         seed.reservations.push({ ...seed.reservations.find(r => r.id === "RES-P02"), id: "parking-" + i,
           userId: id, vehicleId: "car-" + i, slotId: "slot-" + i, start: "@now", end: "@now+60m",
-          expiresAt: "@now+15m", deposit: 0 });
+          expiresAt: "@now+15m" });
       }
     }
     const tabs = await Promise.all(Array.from({ length: tabCount }, () => context.newPage()));
@@ -95,8 +95,13 @@ async function runCase(browser, uc) {
       const bookings = state.reservations.filter(r => r.slotId === "P-01-14");
       assert.equal(bookings.length, 1);
       assert.equal(bookings[0].userId, winner);
-      for (const user of state.users.filter(u => u.id.startsWith("tester-")))
-        assert.equal(user.held, user.id === winner ? state.config.params.PARKING_DEPOSIT_VND : 0);
+      assert.equal(bookings[0].deposit, undefined);
+      assert.equal(bookings[0].depositStatus, undefined);
+      for (const user of state.users.filter(u => u.id.startsWith("tester-"))) {
+        assert.equal(user.held, undefined);
+        assert.equal(user.balance, undefined);
+        assert.equal(user.debt, undefined);
+      }
     } else if (uc === "UC06") {
       const schedules = state.schedules.filter(r => r.portId === "CHG-01-02");
       assert.equal(schedules.length, 1);

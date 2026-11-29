@@ -74,7 +74,7 @@ Kiểm thử Node xác minh trực tiếp 184 khai báo bằng cách nạp lớp
 - TripService.verifyParkingEvidence() — Đối chiếu sự kiện cảm biến mô phỏng có mã riêng với chốt, xe, chuyến và trạng thái khóa. Bằng chứng cũ vẫn được đọc khi tải lại.
 - TripService.reportTripIssue() — Nhận mô tả trực tiếp từ form trả xe và ghi cùng chuyến lẫn hồ sơ sự cố.
 - TripService.getTripSummary() — Tra cứu theo mã và chủ chuyến. Màn lịch sử mở chi tiết thời lượng, Hub, thời điểm và mô tả sự cố.
-- ParkingService.checkAvailability() — Form xem trước dùng chung kiểm tra quyền sở hữu, phiên bản và trùng khung giờ với bước xác nhận. Xem trước chưa giữ chỗ hoặc trừ cọc.
+- ParkingService.checkAvailability() — Form xem trước dùng chung kiểm tra quyền sở hữu, phiên bản và trùng khung giờ với bước xác nhận. Xem trước chưa giữ chỗ.
 - ParkingService.reconcileSlot() — Sau hủy hoặc hết hạn, giữ hiện trạng xe. Mâu thuẫn cảm biến đưa ô sang diện đối soát.
 - ChargingScheduleService.getChargers() — Lọc cổng theo Hub, trạng thái sử dụng và đầu nối của xe.
 - ChargingScheduleService.checkAvailability() — Xem trước theo khung giờ kiểm tra đơn đỗ, đầu nối, lịch chồng và giới hạn công suất. Kiểm tra lại khi xác nhận.
@@ -331,7 +331,7 @@ ParkingService — src/application/student.js:361 — 8/8 phương thức đúng
     JS — static ParkingService.getHubs (src/application/student.js:366); renderParkingForm (src/pages/student/parking-charging.js:60)
   [C | Đúng lớp] +checkAvailability(hubId: String, slotId: String, window: TimeWindow): AvailabilityResult
     JS — static ParkingService.checkAvailability (src/application/student.js:370); renderParkingForm (src/pages/student/parking-charging.js:60)
-    Form xem trước dùng chung kiểm tra quyền sở hữu, phiên bản và trùng khung giờ với bước xác nhận. Xem trước chưa giữ chỗ hoặc trừ cọc.
+    Form xem trước dùng chung kiểm tra quyền sở hữu, phiên bản và trùng khung giờ với bước xác nhận. Xem trước chưa giữ chỗ.
   [C | Đúng lớp] +confirmReservation(studentId: String, vehicleId: String, slotId: String, window: TimeWindow): ParkingReservation
     JS — static ParkingService.confirmReservation (src/application/student.js:384)
   [C | Đúng lớp] +cancelReservation(reservationId: String): void

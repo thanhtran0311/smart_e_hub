@@ -45,19 +45,33 @@ function vehicleCard(vehicle, user) {
   </article>`;
 }
 
-function hubInspector(s, hub, stats, vehicles, user) {
+function hubInspector(s, hub, stats, vehicles, user, hasFilter) {
   return `<div class="hub-overview">
     <div class="hub-heading"><span class="hub-code">HUB #${esc(hub.id)}</span>${badge(stats.online ? "ONLINE" : "OFFLINE")}</div>
     <h2>${esc(hub.name)}</h2>
     <p>${icon("pin", 14)} ${esc(hub.location)}</p>
   </div>
   <div class="hub-resources">
-    ${resourceCard("Xe chia sẻ", "bike", stats.availableVehicles, 0, "Khả dụng (Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "%)", "hub-bikes")}
-    ${resourceCard("Ô đỗ trống", "park", stats.freeSlots, stats.totalSlots, "Sẵn sàng nhận xe")}
+    ${resourceCard(
+      "Xe khả dụng",
+      "bike",
+      stats.availableVehicles,
+      0,
+      !stats.online ? "Dữ liệu cũ · Hub mất kết nối"
+        : hasFilter ? vehicles.length + " xe phù hợp bộ lọc"
+        : "Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "% · Sẵn sàng cho thuê",
+      "hub-bikes",
+    )}
+    ${resourceCard("Chỗ trả xe dùng chung", "park", stats.freeSharedSlots, stats.totalSharedSlots,
+      !stats.online ? "Dữ liệu cũ · Chưa nhận trả xe"
+        : stats.freeSharedSlots ? "Chỗ trống có thể giữ để trả xe" : "Chưa có chỗ nhận trả khả dụng")}
+    ${resourceCard("Ô đỗ cá nhân", "park", stats.freePrivateSlots, stats.totalPrivateSlots,
+      !stats.online ? "Dữ liệu cũ · Hub mất kết nối" : "Ô trống dành cho xe cá nhân")}
     ${resourceCard("Cổng sạc", "plug", stats.freePorts, stats.totalPorts, "Cổng sạc tại Hub", "hub-ports")}
   </div>
+  <p class="muted hub-count-note">Xe khả dụng giảm khi được đặt giữ và tăng khi hoàn tất trả xe đủ điều kiện. Ô đỗ cá nhân dành riêng cho xe cá nhân.</p>
   <section class="hub-vehicles">
-    <div class="section-head"><h3>Phương tiện tại trạm</h3><span class="soft-label">${vehicles.length} xe sẵn sàng</span></div>
+    <div class="section-head"><h3>Xe khả dụng tại trạm</h3><span class="soft-label">${vehicles.length} ${hasFilter ? "xe phù hợp bộ lọc" : "xe khả dụng"}</span></div>
     <div class="vehicle-list">${vehicles.map((vehicle) => vehicleCard(vehicle, user)).join("") || empty("Chưa có xe đủ điều kiện đặt tại Hub này.")}</div>
   </section>
   <section class="reservation-summary">
@@ -80,12 +94,10 @@ export function searchView(s, user, ui, now = Date.now()) {
     },
     now,
   );
-  const filtered = snapshots.filter((row) => !(ui.type || ui.high) || row.vehicles.length);
+  const hasFilter = Boolean(ui.type || ui.high);
+  const filtered = snapshots.filter((row) => !hasFilter || row.vehicles.length);
   const selected = filtered.find(({ hub }) => hub.id === ui.hubId) || filtered[0];
-  const hubs = filtered.map(({ hub }) => ({
-    hub,
-    stats: hubMetrics(s, hub.id, now),
-  }));
+  const hubs = filtered.map(({ hub }) => ({ hub, stats: hubMetrics(s, hub.id, now) }));
   const active = hubs.find(({ hub }) => hub.id === selected?.hub.id);
   const firstHub = s.hubs[0];
   return `<section class="explorer" aria-labelledby="explorer-title">
@@ -105,12 +117,7 @@ export function searchView(s, user, ui, now = Date.now()) {
         ${field("Bán kính", select("nearbyRadius", [[0.5, "0,5 km"], [1, "1 km"], [2, "2 km"], [5, "5 km"]],
           ui.nearbyRadius || "1").replace("<select ", '<select data-setting="nearbyRadius" '))}
       </details>
-      ${active ? hubInspector(s, active.hub, active.stats, selected.vehicles, user) : empty("Chưa tìm thấy Hub phù hợp.")}
-      <div class="hub-list" role="group" aria-label="Danh sách Hub">
-        ${hubs.map(({ hub, stats }) => `<button class="hub-choice" type="button" data-set="hubId" value="${esc(hub.id)}" aria-pressed="${hub.id === selected?.hub.id}">
-          <span class="status-dot ${stats.online ? "" : "offline"}"></span><span>${esc(hub.name)}</span>${icon("chevron", 14)}
-        </button>`).join("")}
-      </div>
+      ${active ? hubInspector(s, active.hub, active.stats, selected.vehicles, user, hasFilter) : empty("Chưa tìm thấy Hub phù hợp.")}
     </aside>
   </section>`;
 }

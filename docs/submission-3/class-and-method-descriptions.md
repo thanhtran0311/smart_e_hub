@@ -85,7 +85,7 @@ Hình 7 ghi `rollbackCommands`, còn Bảng 10 mô tả `compensateCommands`. Ng
 
 ### `OperationalStore`
 
-**MVP** · state, transaction(), config trong snapshot và localStorage. Giao dịch đồng bộ trong một phiên demo.
+**MVP** · state, transaction(), config trong snapshot lưu ở IndexedDB; nâng cấp được snapshot cũ từ localStorage. Web Locks tuần tự hóa giao dịch giữa các tab; `withExclusive()` chờ IndexedDB commit trước khi thông báo thành công.
 
 | Chữ ký | Mô tả |
 | --- | --- |
@@ -229,7 +229,7 @@ Lớp chỉ khai báo thuộc tính trong sơ đồ.
 
 ### `ParkingReservation`
 
-**MVP** · reservations loại PARKING, hạn nhận ô, trạng thái hiện diện và thông tin cọc bổ sung của MVP.
+**MVP** · reservations loại PARKING, khung giờ, hạn nhận ô và trạng thái hiện diện.
 
 | Chữ ký | Mô tả |
 | --- | --- |
@@ -293,7 +293,7 @@ Lớp chỉ khai báo thuộc tính trong sơ đồ.
 
 ### `ChargingSession`
 
-**MVP** · sessions lưu điện năng, chi phí, trạng thái, mã lỗi và mã lệnh gần nhất.
+**MVP** · sessions lưu điện năng, chi phí sạc ước tính giả lập, trạng thái, mã lỗi và mã lệnh gần nhất.
 
 | Chữ ký | Mô tả |
 | --- | --- |

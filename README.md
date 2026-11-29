@@ -34,12 +34,14 @@ Nhấp tên người dùng ở góc phải để đăng xuất. Mỗi tài kho�
 ## Dữ liệu và điều khiển demo
 
 - 5 Hub, 26 xe dùng chung, xe cá nhân, ô đỗ, cổng và lịch sạc có sẵn trong data/*.json. Các Hub có mã H-01 đến H-05 tương ứng Metro, KTX A, Thư viện, Bách khoa và KTX B.
-- H-01 có xe E-102 phù hợp để bắt đầu demo. H-02 có nhiều ô dùng chung để nhận xe. H-04 gần đầy và H-05 mất kết nối để trình diễn dữ liệu cũ.
+- H-01 có xe E-102 phù hợp để bắt đầu demo. H-02 có nhiều chỗ trả xe dùng chung. H-04 đã đầy khu trả xe dùng chung, chỉ còn một ô đỗ cá nhân; danh sách Hub nhận trả hiển thị lý do và không cho chọn Hub này. Cả 5 Hub mặc định trực tuyến; H-05 (KTX B) có 4 xe khả dụng, 2 chỗ trả dùng chung, 2 ô cá nhân trống và 2 cổng sạc.
+- Phiên cũ còn giữ KTX B offline từ seed ban đầu được cập nhật khi tải lại và giữ nguyên dữ liệu nghiệp vụ. Khi cần thử mất kết nối, Operator chủ động phát gói Hub mất kết nối trong Telemetry IoT; trạng thái này vẫn được lưu qua lần tải lại.
+- Bản đồ tách số xe khả dụng, chỗ trả xe dùng chung và ô đỗ cá nhân trống. Bộ lọc chỉ thu hẹp danh sách xe; số xe khả dụng trên ghim Hub vẫn là tổng xe đủ điều kiện cho thuê tại Hub. Xe nguồn giảm khi đặt giữ; xe đích tăng sau khi hoàn tất trả xe đủ điều kiện.
 - CHG-01-01 đang có phiên sạc của student02 (PV-02) và lịch tương lai của dual01 (PV-03). CHG-01-02 trống để student01 thử sạc ngay.
 - E-304 tại H-03 có phiên sạc mẫu trên CHG-03-01 để demo ngắt sạc, xác nhận rút cáp rồi mở khóa. Dữ liệu này có sẵn ở phiên mới hoặc sau khi khôi phục dữ liệu mẫu.
 - Nút Điều khiển demo ở cuối sidebar tăng thời gian thêm 1, 2, 15 hoặc 60 phút. Dùng chức năng này để thử hết hạn giữ xe, check-in và thay đổi chỉ số năng lượng. Nhánh khôi phục dữ liệu có hộp xác nhận.
 - Mỗi 15 giây, nguồn telemetry giả lập gửi heartbeat cho các Hub trực tuyến, xử lý thời hạn và cập nhật UI. Hub đã bị ngắt kết nối thủ công giữ nguyên dữ liệu cũ đến khi phát gói hợp lệ.
-- Trạng thái vận hành được lưu trong IndexedDB. Khi mở lần đầu sau khi nâng cấp, ứng dụng đọc dữ liệu demo cũ từ localStorage. Các tab cùng địa chỉ demo dùng chung dữ liệu vận hành, còn tài khoản đang đăng nhập được giữ riêng theo từng tab. Tải lại tab vẫn giữ tài khoản, đơn, chuyến, lịch, cọc và đồng hồ.
+- Trạng thái vận hành được lưu trong IndexedDB. Khi mở lần đầu sau khi nâng cấp, ứng dụng đọc dữ liệu demo cũ từ localStorage và loại bỏ ví/cọc. Các tab cùng địa chỉ demo dùng chung dữ liệu vận hành, còn tài khoản đang đăng nhập được giữ riêng theo từng tab. Tải lại tab vẫn giữ tài khoản, đơn, chuyến, lịch và đồng hồ.
 
 ## Cấu trúc thư mục
 
@@ -60,7 +62,7 @@ Xem [PDF Submit 3](docs/references/submission-3.pdf), [Deployment View](docs/sub
 | 02 | /student/hub-search | student.validateBooking → confirmReservation | Xem trước kèm version, giữ xe 15 phút sau xác nhận |
 | 03 | /student/pickup-return | student.beginPickup → leaveSlot | Xác nhận ngắt sạc và rút cáp trước khi mở khóa xe còn nối sạc. Ô nguồn chỉ trống sau xác nhận xe rời ô |
 | 04 | /student/pickup-return | student.requestReturn → finishReturn | Chuyến hoàn tất, xe và ô đích nhất quán |
-| 05 | /student/parking-charging | student.bookParking → leaveParking | Giữ cọc cùng đơn, slot đổi theo cảm biến |
+| 05 | /student/parking-charging | student.bookParking → leaveParking | Giữ khung giờ, kiểm tra trùng lịch; ô đổi theo cảm biến |
 | 06 | /student/parking-charging | student.bookCharging | Giữ lịch theo khung giờ, kiểm tra trùng và công suất |
 | 07 | /student/parking-charging | student.plugCharger → unplugCharger | Ngắt điện rồi rút đầu cắm mới mở cổng |
 | 08 | /operator/network-dashboard | networkSnapshot, operator views | Tải, công suất, kết nối và thời điểm cập nhật, xuất JSON hoặc CSV |
@@ -81,7 +83,7 @@ Kiểm thử nghiệp vụ chỉ cần Node.js 22 trở lên và thư viện chu
 node --test "tests/node/*.test.mjs"
 ```
 
-Các ca kiểm thử bao gồm tranh cùng tài nguyên, check-in sát hạn, lỗi ghi giữa giao dịch, đổi chốt trả, một xe chiếm ô, điều phối 4/5 xe, ô đích bị cách ly, lệnh sạc sau commit, phiên sạc lỗi, phiếu bảo trì gửi lại, dữ liệu mô phỏng cũ và telemetry cảm biến.
+Các ca kiểm thử bao gồm tranh cùng tài nguyên, check-in sát hạn, lỗi ghi giữa giao dịch, đổi chốt trả, một xe chiếm ô, điều phối 4/5 xe, ô đích bị cách ly, lệnh sạc sau commit, phiên sạc lỗi, phiếu bảo trì gửi lại, dữ liệu mô phỏng cũ và telemetry cảm biến. Bộ hồi quy còn kiểm tra bằng chứng trả xe và chống telemetry cũ/trùng sau khi cắt log 250 bản ghi, tải lại, lỗi ghi; chặn bàn giao khi cảm biến ô đích offline hoặc quá hạn rồi thử lại sau phục hồi.
 
 Kiểm thử trình duyệt là công cụ phát triển tùy chọn. Nó dùng Playwright và Edge đã cài trên máy. Khi Playwright được cài riêng, đặt PLAYWRIGHT_MODULE thành đường dẫn thư mục package. Với máy chủ đang chạy, thực hiện như sau.
 
@@ -89,15 +91,17 @@ Kiểm thử trình duyệt là công cụ phát triển tùy chọn. Nó dùng 
 $env:PLAYWRIGHT_MODULE='C:/duong-dan-toi/playwright'
 $env:DEMO_URL='http://127.0.0.1:8000'
 node tests/browser/browser-smoke.mjs
+node tests/browser/storage-migration.mjs
+node tests/browser/contention-100.mjs
 ```
 
-Đặt DEMO_SCREENSHOT thành đường dẫn PNG nếu cần chụp màn bản đồ. Mỗi lần kiểm thử dùng browser context riêng, có seed riêng. Kết quả lần chạy bàn giao được ghi trong docs/final/verification.md.
+Đặt DEMO_SCREENSHOT thành đường dẫn PNG nếu cần chụp màn bản đồ. Mỗi lần kiểm thử dùng browser context riêng, có seed riêng. Bộ storage-migration kiểm tra nâng cấp phiên cũ từ localStorage và IndexedDB, giữ đơn/phiên sạc/tài khoản và bỏ ví/cọc. Bộ contention-100 xếp đủ 100 yêu cầu qua Web Locks cho từng UC02/05/06/09, xác minh chỉ một yêu cầu thành công và trạng thái đã lưu nhất quán. Kết quả lần chạy bàn giao được ghi trong docs/final/verification.md.
 
 ## Các giả định và giới hạn MVP
 
 - Phạm vi triển khai theo bản nộp 3, mục 2.3. Xác thực, telemetry, relay, khóa xe, đội vận chuyển và bảo trì đều được mô phỏng phía client. Phân quyền trong UI phục vụ minh họa thiết kế. Dữ liệu tài khoản mẫu nằm trong tệp tĩnh.
 - Demo dùng Web Locks để tuần tự hóa giao dịch giữa các tab cùng origin trong một hồ sơ trình duyệt. Mỗi giao dịch đọc lại snapshot đã commit trước khi kiểm tra version. Các trình duyệt, hồ sơ và thiết bị khác nhau có dữ liệu độc lập. Chạy demo bằng trình duyệt hỗ trợ Web Locks trên localhost hoặc 127.0.0.1.
-- Kịch bản đỗ xe giữ cọc 50.000 đồng. No-show quá thời gian ân hạn khấu trừ cọc một lần. Hệ thống nhả khoản giữ khi hủy hợp lệ hoặc check-in. Các giá trị nằm trong config.json.
+- Đặt chỗ đỗ chỉ quản lý tài nguyên và khung giờ. Quá hạn check-in sẽ hết hạn đơn và hủy lịch sạc phụ thuộc; trạng thái vật lý vẫn được đối chiếu từ cảm biến. Demo không có ví, tiền cọc hoặc phạt tiền. Phiên đã lưu từ bản cũ được loại bỏ các trường này khi nạp, giữ lại đơn, chuyến và lịch sạc.
 - What-if dự báo theo bước 15 phút trên bản chụp mạng lưới. Lượt lấy xe, tỷ lệ xe đến và nhu cầu sạc là giả định demo. Kết quả hiển thị cả độ mới của dữ liệu đầu vào.
-- Phiên sạc ước tính kWh từ công suất và thời gian mô phỏng, chi phí từ cấu hình. Kết quả cần được trình bày là số liệu demo khi bảo vệ.
+- Phiên sạc ước tính kWh từ công suất và thời gian mô phỏng, chi phí từ CHARGING_RATE_VND_KWH trong cấu hình. UI luôn ghi rõ chi phí sạc ước tính (giả lập), chỉ để tham khảo và không thực hiện thanh toán.
 - Bản đồ và tọa độ tìm bán kính là dữ liệu mô phỏng khu đô thị. Phông Inter được đóng gói để chạy ngoại tuyến.

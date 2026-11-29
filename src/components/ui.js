@@ -114,11 +114,12 @@ export function select(name, items, current) {
     '">' +
     items
       .map(
-        ([v, t, version]) =>
+        ([v, t, version, disabled]) =>
           '<option value="' +
           esc(v) +
           '" ' +
           (version === undefined ? "" : 'data-version="' + esc(version) + '" ') +
+          (disabled ? "disabled " : "") +
           (String(v) === String(current) ? "selected" : "") +
           ">" +
           esc(t) +
@@ -136,9 +137,23 @@ export function field(label, html) {
 export function card(title, body, className = "") {
   return `<section class="panel ${esc(className)}"><h2>${esc(title)}</h2>${body}</section>`;
 }
+export function stepHint(step, detail) {
+  return `<div class="step-guide"><strong>${esc(step)}</strong><p>${esc(detail)}</p></div>`;
+}
+export function simBox(label, body) {
+  return `<div class="sim-box"><span class="sim-tag">${esc(label)}</span>${body}</div>`;
+}
+export function fillCodeButton(targetName, value, label = "Điền nhanh mã") {
+  return `<button type="button" class="btn quiet fill-code" data-fill-target="${esc(targetName)}" data-fill-value="${esc(value)}">${esc(label)}: ${esc(value)}</button>`;
+}
 export function empty(msg) {
   return '<p class="empty">' + esc(msg) + "</p>";
 }
 export const vehicleType = (v) =>
   v.type === "BIKE" ? "Xe đạp điện" : "Scooter điện";
 export const money = (v) => Number(v || 0).toLocaleString("vi-VN") + " ₫";
+
+export function chargingEstimateText({ energyKwh, cost }) {
+  return Number(energyKwh).toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
+    " kWh · Chi phí sạc ước tính (giả lập): " + money(cost);
+}

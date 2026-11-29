@@ -16,10 +16,10 @@ import {
 
 const epoch = Date.UTC(2026, 10, 25, 1);
 const minute = 60000;
-test("UC05 đến đúng giờ nhưng ô chưa được bàn giao thì hết hạn được nhả cọc", async () => {
+test("UC05 ghi nhận đến đúng giờ khi ô chưa bàn giao rồi hết hạn mà không thay đổi tài khoản", async () => {
   const { store, run, advance } = await setup();
   store.login("dual01", "123456");
-  const balance = store.user.balance;
+  const account = store.user;
   advance(76);
   const input = { reservationId: "RES-P02" };
   const attempt = run("checkInParking", input);
@@ -30,8 +30,10 @@ test("UC05 đến đúng giờ nhưng ô chưa được bàn giao thì hết h�
   advance(15);
   const expired = store.state.reservations.find((row) => row.id === input.reservationId);
   assert.equal(expired.status, "EXPIRED");
-  assert.equal(expired.depositStatus, "RELEASED");
-  assert.equal(store.user.balance, balance);
+  assert.equal(expired.depositStatus, undefined);
+  assert.equal(expired.deposit, undefined);
+  assert.deepEqual(store.user, account);
+  assert.doesNotMatch(attempt.operationError, /cọc|ví|phạt/);
   assert.equal(store.state.slots.find((slot) => slot.id === expired.slotId).vehicleId, "PV-02");
 });
 async function setup(storage) {
@@ -196,7 +198,7 @@ test("UC02 hủy giữ xe lưu lý do và hết hạn sinh đúng một thông b
   assert.equal(notices[0].userId, store.user.id);
 });
 
-test("UC05–06 xem trước khung giờ không giữ cọc, lọc đầu nối và nhả cổng khi hủy", async () => {
+test("UC05–06 xem trước khung giờ không giữ tài nguyên, lọc đầu nối và nhả cổng khi hủy", async () => {
   const { store, run } = await setup();
   const request = { slotId: "P-01-14", vehicleId: "PV-01", start: epoch, end: epoch + 30 * minute, expectedVersion: 1 };
   const before = store.state;
@@ -215,7 +217,22 @@ test("UC05–06 xem trước khung giờ không giữ cọc, lọc đầu nối 
   assert.equal(port().status, "AVAILABLE");
 });
 
-test("UC05 ghi đơn lỗi sau bước giữ cọc không làm thay đổi ví hoặc tạo đơn", async () => {
+test("UC05 tạo đơn và check-in bằng tài khoản không có ví, vẫn chặn đặt trùng", async () => {
+  const { store, run, parking } = await setup();
+  const account = store.user;
+  assert.equal(Object.hasOwn(account, "balance"), false);
+  const row = parking();
+  assert.equal(row.status, "CONFIRMED");
+  assert.equal(Object.hasOwn(row, "deposit"), false);
+  assert.equal(store.state.slots.find((slot) => slot.id === row.slotId).status, "AVAILABLE");
+  assert.throws(() => parking(), /trùng giờ/);
+  run("checkInParking", { reservationId: row.id });
+  assert.equal(store.state.reservations.find((item) => item.id === row.id).status, "CHECKED_IN");
+  assert.equal(store.state.slots.find((slot) => slot.id === row.slotId).vehicleId, row.vehicleId);
+  assert.deepEqual(store.user, account);
+});
+
+test("UC05 lỗi ghi đơn không tạo đơn hoặc thay đổi ô đỗ và tài khoản", async () => {
   let fail = false;
   const { store, parking } = await setup({
     getItem: () => null,
@@ -227,21 +244,20 @@ test("UC05 ghi đơn lỗi sau bước giữ cọc không làm thay đổi ví h
   fail = true;
   assert.throws(() => parking(), /lưu/);
   assert.equal(store.state, before);
-  assert.equal(store.user.held, 0);
 });
 
-test("UC05 hủy lịch tương lai ở ô đang có xe giữ nguyên xe thực và nhả cọc", async () => {
+test("UC05 hủy lịch tương lai ở ô đang có xe giữ nguyên xe thực và tài khoản", async () => {
   const { store, run, parking } = await setup();
   const slot = "P-01-13";
   const row = parking(epoch + 150 * minute, epoch + 180 * minute, slot);
-  assert.equal(store.user.held, 50000);
+  const account = store.user;
   run("cancelParking", { reservationId: row.id });
-  assert.equal(store.user.held, 0);
+  assert.equal(store.state.reservations.find((item) => item.id === row.id).status, "CANCELLED");
   assert.equal(store.state.slots.find((s) => s.id === slot).vehicleId, "PV-02");
-  assert.equal(store.user.balance, 300000);
+  assert.deepEqual(store.user, account);
 });
 
-test("UC05–06 no-show bị xử lý cọc đúng một lần và hủy lịch sạc phụ thuộc", async () => {
+test("UC05–06 no-show hết hạn một lần, hủy lịch sạc phụ thuộc và giữ nguyên tài khoản", async () => {
   const { store, run, advance, parking } = await setup();
   const row = parking();
   const schedule = run("bookCharging", {
@@ -251,14 +267,16 @@ test("UC05–06 no-show bị xử lý cọc đúng một lần và hủy lịch 
     start: epoch,
     end: epoch + 30 * minute,
   });
+  const account = store.user;
   advance(16);
+  const expired = store.state.reservations.find((item) => item.id === row.id);
+  assert.equal(expired.status, "EXPIRED");
+  const cancelled = store.state.schedules.find((item) => item.id === schedule.id);
   advance(1);
-  assert.equal(store.user.held, 0);
-  assert.equal(store.user.balance, 250000);
-  assert.equal(
-    store.state.schedules.find((s) => s.id === schedule.id).status,
-    "CANCELLED",
-  );
+  assert.deepEqual(store.user, account);
+  assert.deepEqual(store.state.reservations.find((item) => item.id === row.id), expired);
+  assert.deepEqual(store.state.schedules.find((item) => item.id === schedule.id), cancelled);
+  assert.equal(cancelled.status, "CANCELLED");
 });
 
 test("UC06 đăng ký khung giờ tương lai trên cổng đang sạc, chặn các lịch giao nhau", async () => {
@@ -281,6 +299,7 @@ test("UC06 đăng ký khung giờ tương lai trên cổng đang sạc, chặn c
 
 test("UC07 timeout không cấp nguồn; sau xác nhận dừng, rút đầu cắm mới mở lại cổng", async () => {
   const { store, run, advance, parking } = await setup();
+  const account = store.user;
   const row = parking();
   run("checkInParking", { reservationId: row.id });
   const schedule = run("bookCharging", {
@@ -301,7 +320,9 @@ test("UC07 timeout không cấp nguồn; sau xác nhận dừng, rút đầu c�
   const session = store.state.sessions.find(
     (s) => s.scheduleId === schedule.id,
   );
-  assert.ok(chargeReading(store.state, session, store.now()).cost > 0);
+  const estimate = chargeReading(store.state, session, store.now());
+  assert.ok(Math.abs(estimate.energyKwh - session.powerKw * 10 / 60) < 1e-9);
+  assert.equal(estimate.cost, Math.round(estimate.energyKwh * store.state.config.params.CHARGING_RATE_VND_KWH));
   run("stopCharging", input);
   assert.equal(
     store.state.ports.find((p) => p.id === schedule.portId).status,
@@ -313,6 +334,7 @@ test("UC07 timeout không cấp nguồn; sau xác nhận dừng, rút đầu c�
     store.state.ports.find((p) => p.id === schedule.portId).status,
     "AVAILABLE",
   );
+  assert.deepEqual(store.user, account);
 });
 
 test("UC03 xác minh lại kết nối Hub và chốt sau khi mở khóa", async () => {

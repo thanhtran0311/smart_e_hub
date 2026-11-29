@@ -9,8 +9,10 @@ import {
   select,
   time,
   empty,
-  money,
-  icon,
+  chargingEstimateText,
+  stepHint,
+  simBox,
+  fillCodeButton,
 } from "../../components/ui.js";
 import { ChargingScheduleService, ParkingService } from "../../application/student.js";
 import { ChargingSessionService } from "../../application/charging.js";
@@ -104,7 +106,7 @@ function renderParkingForm(s, user, now, ui) {
           ),
         ) +
         windowFields(start, start + 3600000) +
-        submit("Giữ chỗ · " + money(s.config.params.PARKING_DEPOSIT_VND)) +
+        submit("Xác nhận đặt chỗ") +
         '<button type="submit" class="btn secondary" data-submit-action="previewParking">Kiểm tra khung giờ</button>',
     )
   );
@@ -113,12 +115,17 @@ function renderParkingForm(s, user, now, ui) {
 function parkingRecord(s, r, now, canBookCharging) {
   const params = { reservationId: r.id };
   let actions = "";
-  if (booked.includes(r.status))
+  let guide = "";
+  if (booked.includes(r.status)) {
+    guide = stepHint("Bước 2/3 · Check-in tại ô đỗ", "Xác nhận khi đưa xe vào ô. Bạn cũng có thể mở mục Đăng ký lịch sạc bên dưới.");
     actions =
       button("Xác nhận xe vào ô", "checkInParking", params) +
       button("Hủy đặt chỗ", "cancelParking", params, "secondary");
-  if (r.status === "CHECKED_IN")
+  }
+  if (r.status === "CHECKED_IN") {
+    guide = stepHint("Bước 2/3 · Đang đỗ tại Hub", "Mở mục Đăng ký lịch sạc bên dưới nếu cần sạc, hoặc xác nhận rời ô khi kết thúc.");
     actions = button("Xác nhận xe rời ô", "leaveParking", params, "secondary");
+  }
   const vehicle = s.privateVehicles.find((item) => item.id === r.vehicleId);
   const ports = ChargingScheduleService.getChargers(s, r.hubId, vehicle?.connector);
   const free = ports.find((p) => p.status === "AVAILABLE");
@@ -147,11 +154,6 @@ function parkingRecord(s, r, now, canBookCharging) {
       ) +
       "</details>";
   }
-  const deposit = {
-    HELD: "Đang giữ cọc",
-    RELEASED: "Đã giải phóng cọc",
-    FORFEITED: "Đã khấu trừ cọc do quá hạn",
-  };
   return (
     '<article class="record"><div class="section-head"><strong>' +
     esc(r.slotId) +
@@ -165,11 +167,9 @@ function parkingRecord(s, r, now, canBookCharging) {
     time(r.end) +
     " · " +
     esc(r.id) +
-    '</p><p class="muted">' +
-    esc(deposit[r.depositStatus] || "") +
-    " " +
-    money(r.deposit) +
-    '</p><div class="row">' +
+    '</p>' +
+    guide +
+    '<div class="row">' +
     actions +
     "</div>" +
     book +
@@ -181,7 +181,10 @@ function chargingRecord(s, c, now) {
   const params = hidden("scheduleId", c.id);
   const payload = { scheduleId: c.id };
   let actions = "";
-  if (scheduled.includes(c.status))
+  let guide = "";
+  if (scheduled.includes(c.status)) {
+    const scanCode = c.code || c.portId;
+    guide = stepHint("Bước 3/3 · Quét mã & cắm đầu sạc", "Nhập mã " + scanCode + " để xác nhận đã cắm đầu sạc vào xe.");
     actions =
       form(
         "plugCharger",
@@ -189,16 +192,19 @@ function chargingRecord(s, c, now) {
           field(
             "Mã quét tại cổng",
             '<input required name="code" placeholder="' +
-              esc(c.code || c.portId) +
+              esc(scanCode) +
               '">',
           ) +
+          fillCodeButton("code", scanCode, "Điền mã cổng") +
           submit("Xác nhận cắm đầu sạc"),
       ) + button("Hủy lịch", "cancelCharging", payload, "secondary");
-  if (c.status === "PLUGGED")
+  }
+  if (c.status === "PLUGGED") {
+    guide = stepHint("Bước 3/3 · Kích hoạt cấp điện", "Kiểm tra an toàn điện và gửi lệnh đóng relay tới trụ sạc.");
     actions =
       form(
         "startCharging",
-        params + outcome() + submit("Kiểm tra an toàn & đóng relay"),
+        params + simBox("Mô phỏng phản hồi thiết bị", outcome()) + submit("Kiểm tra an toàn & đóng relay"),
       ) +
       button(
         "Rút đầu cắm khi chưa cấp điện",
@@ -206,26 +212,28 @@ function chargingRecord(s, c, now) {
         payload,
         "secondary",
       );
-  if (c.status === "CHARGING")
+  }
+  if (c.status === "CHARGING") {
+    guide = stepHint("Bước 3/3 · Đang cấp điện", "Theo dõi kWh và chi phí sạc ước tính (giả lập). Bấm dừng sạc an toàn khi muốn kết thúc.");
     actions = form(
       "stopCharging",
-      params + outcome() + submit("Dừng sạc an toàn"),
+      params + simBox("Mô phỏng phản hồi thiết bị", outcome()) + submit("Dừng sạc an toàn"),
     );
-  if (c.status === "STOPPED")
+  }
+  if (c.status === "STOPPED") {
+    guide = stepHint("Bước 3/3 · Rút đầu cắm hoàn tất", "Trụ sạc đã ngắt điện an toàn. Xác nhận rút đầu cắm để giải phóng cổng.");
     actions = button("Xác nhận đã rút đầu cắm", "unplugCharger", payload);
+  }
   const session = s.sessions.find((x) => x.scheduleId === c.id);
   const port = s.ports.find((item) => item.id === c.portId);
   let reading = "";
   if (session) {
-    const { energyKwh, cost } = ChargingSessionService.chargeReading(s, session, now);
+    const estimate = ChargingSessionService.chargeReading(s, session, now);
     reading =
       '<p class="detail-line" data-session-reading="' +
       esc(session.id) +
       '">' +
-      Number(energyKwh).toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
-      " kWh · " +
-      money(cost) +
-      (session.status === "CHARGING" ? " tạm tính" : "") +
+      esc(chargingEstimateText(estimate)) +
       "</p>" + (session.batteryPct != null || session.measuredPowerKw != null
         ? '<p class="muted">' + esc([
           session.batteryPct != null ? "Pin " + session.batteryPct + "%" : "",
@@ -248,6 +256,7 @@ function chargingRecord(s, c, now) {
     "</p>" +
     reading +
     error +
+    guide +
     actions +
     "</article>"
   );
@@ -264,12 +273,13 @@ export function parkingView(s, user, now, ui) {
     .slice()
     .reverse();
   return (
-    '<div class="page-heading"><div><h1>Phương tiện Cá nhân: Đặt chỗ đỗ, Lịch sạc &amp; Phiên sạc</h1><p>Đặt khung giờ cho xe cá nhân và theo dõi phiên sạc tại Hub.</p></div>' +
-    '<div class="wallet-pill">' + icon("wallet") + '<div>Số dư khả dụng: <strong>' +
-    money(user.balance - user.held) + '</strong><small>Đang giữ ' +
-    money(user.held) + " · " + time(now) + "</small></div></div></div>" +
+    '<div class="page-heading"><div><h1>Phương tiện Cá nhân: Đặt chỗ đỗ, Lịch sạc &amp; Phiên sạc</h1><p>Đặt khung giờ cho xe cá nhân và theo dõi phiên sạc tại Hub.</p><p class="muted">Chi phí sạc chỉ là ước tính giả lập để tham khảo.</p></div></div>' +
     '<div class="grid parking-columns">' +
-    card("Đặt chỗ đỗ xe", renderParkingForm(s, user, now, ui)) +
+    card(
+      "Đặt chỗ đỗ xe",
+      stepHint("Bước 1/3 · Đặt trước chỗ đỗ", "Chọn Hub, xe cá nhân, ô đỗ và khung giờ để giữ chỗ trước.") +
+        renderParkingForm(s, user, now, ui),
+    ) +
     card(
       "Chỗ đỗ của tôi",
       records.map((r) => parkingRecord(s, r, now, activeBookings.has(r.id))).join("") ||

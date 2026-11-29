@@ -30,6 +30,18 @@ const entityCollections = {
 };
 
 export function hydrateOperationalState(state) {
+  // Keep existing demo bookings and sessions when loading snapshots from the wallet version.
+  for (const user of state.users ?? []) {
+    delete user.balance;
+    delete user.held;
+    delete user.debt;
+  }
+  for (const reservation of state.reservations ?? []) {
+    delete reservation.deposit;
+    delete reservation.depositStatus;
+  }
+  if (state.config?.params) delete state.config.params.PARKING_DEPOSIT_VND;
+
   for (const [collection, Entity] of Object.entries(entityCollections)) {
     if (!Array.isArray(state[collection])) continue;
     const rows = state[collection];

@@ -14,7 +14,11 @@ export function campusMap(hubs, selected) {
         data-set="hubId" value="${esc(hub.id)}" aria-label="${esc(hub.name)}" aria-pressed="${hub.id === selected}"
         style="--hub-x:${Number(hub.x)}%;--hub-y:${Number(hub.y)}%">
         <span class="status-dot"></span><span><b>${esc(mapLabels[hub.id] || hub.name)}</b>
-        <small>${stats.online ? stats.availableVehicles + " Xe • " + stats.freeSlots + " Ô trống • " + stats.freePorts + " Cổng sạc" : "Mất kết nối"}</small></span>
+        ${stats.online
+          ? `<small>${stats.availableVehicles} xe khả dụng · ${stats.freePorts} cổng sạc</small>
+            <small>${stats.freeSharedSlots} chỗ trả xe dùng chung</small>
+            <small>${stats.freePrivateSlots} ô đỗ cá nhân trống</small>`
+          : "<small>Mất kết nối</small>"}</span>
       </button>`).join("")}
     </div>`;
 }

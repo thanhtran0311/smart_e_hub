@@ -51,11 +51,10 @@ export class ReservationService {
     checkVersion(vehicle, input.expectedVersion);
     ensure(!input.hubId || input.hubId === vehicle.hubId, "Xe không còn ở Hub đã chọn.");
     ensure(
-      !user.debt &&
-        !state.trips.some(
-          (t) => t.userId === user.id && t.isActive(),
-        ),
-      "Tài khoản còn nợ hoặc có chuyến chưa kết thúc.",
+      !state.trips.some(
+        (t) => t.userId === user.id && t.isActive(),
+      ),
+      "Bạn có chuyến chưa kết thúc.",
     );
     ensure(!ReservationService.getActiveReservation(state, user.id), "Bạn đang có một đơn giữ xe.");
     ensure(
@@ -308,7 +307,11 @@ export class TripService {
     touch(vehicle, { locked: true }, now);
     // Persist physical evidence before the separate business commit; retrying settlement is safe.
     const observation = TelemetryService.recordParkingEvidence(state, slot, trip, now);
-    const parkingEvidence = { eventId: observation.eventId, slotId: slot.id, observedAt: now };
+    const parkingEvidence = {
+      eventId: observation.eventId, slotId: slot.id, observedAt: now,
+      tripId: trip.id, vehicleId: vehicle.id, hubId: slot.hubId,
+      source: observation.source, occupied: observation.payload.occupied,
+    };
     trip.attachParkingEvidence(uid("ACK"), now, parkingEvidence);
     return touch(trip.markPendingVerification("Đã xác nhận chốt và khóa xe; chờ hoàn tất giao dịch."), {}, now);
   }
@@ -317,12 +320,20 @@ export class TripService {
     if (trip.status !== "PENDING_VERIFICATION" || !trip.evidenceId || slot.holdId !== trip.id ||
         (slot.vehicleId && slot.vehicleId !== vehicle.id) || vehicle.locked !== true) return false;
     const evidence = trip.parkingEvidence;
-    // Schema 1 trips were already checked before the lock acknowledgement was saved.
-    if (!evidence) return true;
-    const event = state.telemetry.find((row) => row.eventId === evidence.eventId && row.source === "RETURN_DOCK");
-    return Boolean(event && event.deviceId === slot.id && event.timestamp === evidence.observedAt &&
-      event.payload.occupied && event.payload.tripId === trip.id && event.payload.vehicleId === vehicle.id &&
-      !(slot.lastTelemetryAt > event.timestamp && slot.sensorOccupied === false));
+    // The receipt belongs to the trip, independently of the rotating telemetry log.
+    // Older receipts store only eventId, slotId and observedAt after the same dock/lock checks.
+    if (!evidence) return Number.isFinite(trip.lockedAt) &&
+      !(slot.lastTelemetryAt > trip.lockedAt && slot.sensorOccupied === false);
+    const receipt = {
+      tripId: trip.id, vehicleId: vehicle.id, hubId: slot.hubId,
+      source: "RETURN_DOCK", occupied: true, ...evidence,
+    };
+    return Boolean(typeof receipt.eventId === "string" && receipt.eventId &&
+      receipt.slotId === slot.id && receipt.hubId === trip.returnHubId &&
+      receipt.hubId === slot.hubId && receipt.tripId === trip.id && receipt.vehicleId === vehicle.id &&
+      receipt.source === "RETURN_DOCK" && receipt.occupied === true &&
+      Number.isFinite(receipt.observedAt) && receipt.observedAt === trip.lockedAt &&
+      !(slot.lastTelemetryAt > receipt.observedAt && slot.sensorOccupied === false));
   }
 
   static reportTripIssue(state, trip, vehicle, description, now) {
@@ -383,11 +394,6 @@ export class ParkingService {
 
   static confirmReservation(state, input, user, now) {
     const { slot, vehicle, start, end } = ParkingService.checkAvailability(state, input, user, now);
-    const deposit = state.config.params.PARKING_DEPOSIT_VND;
-    ensure(
-      user.balance - user.held >= deposit,
-      "Số dư khả dụng không đủ để giữ tiền cọc.",
-    );
     const row = new ParkingReservation({
       id: uid("RES"),
       type: "PARKING",
@@ -400,32 +406,14 @@ export class ParkingService {
       status: "CONFIRMED",
       createdAt: now,
       expiresAt: Math.min(end, start + state.config.params.T_GRACE_MIN * minute),
-      deposit,
-      depositStatus: "HELD",
     });
-    touch(user, { held: user.held + deposit }, now);
     touch(row, {}, now);
     touch(slot, {}, now);
     state.reservations.push(row);
     return row;
   }
 
-  static settleDeposit(state, row, forfeited, now) {
-    if (row.depositStatus !== "HELD") return;
-    const user = getRow(state.users, row.userId);
-    touch(
-      user,
-      {
-        held: user.held - row.deposit,
-        balance: user.balance - (forfeited ? row.deposit : 0),
-      },
-      now,
-    );
-    row.depositStatus = forfeited ? "FORFEITED" : "RELEASED";
-  }
-
   static closeParking(state, row, status, now) {
-    ParkingService.settleDeposit(state, row, status === "EXPIRED" && row.checkInBlockedAt == null, now);
     ParkingService.reconcileSlot(getRow(state.slots, row.slotId), now);
     ChargingScheduleService.cancelScheduleByReservationExpiry(state, row.id, now);
     if (status === "EXPIRED") return touch(row.expire(), {}, now);
@@ -476,11 +464,10 @@ export class ParkingService {
     if (!isHubOnline(state, row.hubId, now) || !slotAvailable(state, slot)) {
       return touch(row, {
         checkInBlockedAt: row.checkInBlockedAt ?? now,
-        operationError: "Đã ghi nhận bạn đến đúng hạn. Hub chưa thể bàn giao ô. Bạn có thể thử lại và sẽ được hoàn cọc nếu đơn hết hạn.",
+        operationError: "Đã ghi nhận bạn đến đúng hạn. Hub chưa thể bàn giao ô. Bạn có thể thử lại khi ô sẵn sàng hoặc liên hệ vận hành để đổi ô.",
       }, now);
     }
     touch(slot.markOccupied(row.vehicleId), {}, now);
-    ParkingService.settleDeposit(state, row, false, now);
     return touch(row.markCheckedIn(now), { operationError: null }, now);
   }
 

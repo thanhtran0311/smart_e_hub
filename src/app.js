@@ -19,7 +19,7 @@ import {
   field,
   form,
   icon,
-  money,
+  chargingEstimateText,
   submit,
   time,
 } from "./components/ui.js";
@@ -36,6 +36,7 @@ let ui = {};
 let menu = false;
 let toastTimer;
 let loginTarget = "";
+let lastRouteKey = "";
 
 function notify(message, error = false) {
   clearTimeout(toastTimer);
@@ -62,6 +63,25 @@ function showDialog(title, body, { caption = "", description = "" } = {}) {
       ${description ? '<p class="muted">' + esc(description) + "</p>" : ""}
     </div><button class="close" data-dialog-close aria-label="Đóng">${icon("close", 20)}</button></div>${body}`;
   if (!dialog.open) dialog.showModal();
+}
+
+function showTripSuccess(trip, started) {
+  clearTimeout(toastTimer);
+  toast.textContent = "";
+  const hubId = started ? trip.pickupHubId : trip.returnHubId;
+  const hub = store.state.hubs.find((row) => row.id === hubId);
+  showDialog(
+    started ? "Nhận xe thành công" : "Trả xe thành công",
+    `<div class="trip-success-message">${icon("check", 32)}<p>${started
+      ? "Chuyến đi của bạn đã bắt đầu. Chúc bạn di chuyển an toàn!"
+      : "Chuyến đi đã kết thúc. Cảm ơn bạn đã sử dụng dịch vụ!"}</p></div>
+    <dl class="trip-success-details">
+      <div><dt>Xe</dt><dd>${esc(trip.vehicleId)}</dd></div>
+      <div><dt>${started ? "Hub nhận xe" : "Hub trả xe"}</dt><dd>${esc(hub?.name || hubId)}</dd></div>
+      <div><dt>Mã chuyến</dt><dd>${esc(trip.id)}</dd></div>
+    </dl>
+    <div class="dialog-actions"><button type="button" class="btn primary" data-dialog-close autofocus>Đã hiểu</button></div>`,
+  );
 }
 
 function login(role, target) {
@@ -123,7 +143,7 @@ const navItems = {
   "student/parking-charging": ["Đỗ & Sạc xe cá nhân", "plug"],
   "operator/network-dashboard": ["Giám sát mạng lưới", "chart"],
   "operator/vehicle-dispatch": ["Điều phối luân chuyển", "route"],
-  "operator/charging-schedule": ["Lập lịch sạc thông minh", "bolt"],
+  "operator/charging-schedule": ["Lập lịch sạc theo quy tắc ưu tiên", "bolt"],
   "operator/incidents": ["Xử lý sự cố kỹ thuật", "wrench"],
   "operator/what-if": ["Mô phỏng What-if", "sliders"],
   "operator/telemetry": ["Đồng bộ cảm biến IoT", "radio"],
@@ -200,7 +220,7 @@ function landingView(state, summary) {
       <div class="landing-metrics">
         <div><small>Mobility Hubs</small><strong>${String(state.hubs.length).padStart(2, "0")} Trạm chính</strong><span class="green-text">● ${summary.hubs} đang hoạt động</span></div>
         <div><small>Xe điện sẵn sàng</small><strong class="accent-text">${summary.vehicles} / ${state.vehicles.length} Xe</strong><span>Sẵn sàng phục vụ</span></div>
-        <div><small>Ô đỗ còn trống</small><strong>${summary.slots} / ${state.slots.length} Ô</strong><span>Vị trí đỗ tại Hub</span></div>
+        <div><small>Tổng ô còn trống</small><strong>${summary.slots} / ${state.slots.length} Ô</strong><span>Chỗ trả xe dùng chung và ô đỗ cá nhân</span></div>
         <div><small>Cổng sạc khả dụng</small><strong class="green-text">${summary.ports} / ${state.ports.length} Cổng</strong><span>Đang sẵn sàng</span></div>
       </div>
       <div class="landing-actions">
@@ -211,19 +231,30 @@ function landingView(state, summary) {
   </div>`;
 }
 
-function statusBar(state, summary) {
+const routeHints = {
+  "student/hub-search": "Chọn Hub trên bản đồ để xem xe đủ pin và đặt giữ chỗ.",
+  "student/pickup-return": "Thực hiện tuần tự từng bước nhận xe, rời ô và trả xe tại Hub đích.",
+  "student/parking-charging": "1. Đặt chỗ đỗ → 2. Xác nhận xe vào ô & đăng ký sạc → 3. Cắm và kích hoạt sạc.",
+  "operator/network-dashboard": "Theo dõi tải từng Hub, cảnh báo mất kết nối và xuất báo cáo.",
+  "operator/vehicle-dispatch": "Chọn Hub nguồn, Hub đích, xe đủ pin để giữ chỗ nhận trước khi vận chuyển.",
+  "operator/charging-schedule": "Sắp xếp ưu tiên hàng đợi sạc mà không ngắt phiên đang cấp điện.",
+  "operator/incidents": "Ngắt nguồn an toàn → Cách ly thiết bị → Gửi phiếu bảo trì và xử lý đơn ảnh hưởng.",
+  "operator/what-if": "Chạy thử kịch bản trên bản chụp riêng, kiểm tra độ tin cậy trước khi áp dụng.",
+  "operator/telemetry": "Phát gói tin mô phỏng để kiểm tra lọc trùng, gói trễ và cảnh báo timeout.",
+};
+
+function statusBar(state, summary, routeKey) {
+  const hint = routeHints[routeKey] || "Sẵn sàng: Chọn Hub hoặc chức năng bên trái để thao tác.";
   return `<div class="status-bar"><div class="status-pills">
     <span>${icon("bike", 14)} <span>XE KHẢ DỤNG: <strong>${summary.vehicles}</strong></span></span>
-    <span>${icon("park", 14)} <span>Ô ĐỖ TRỐNG: <strong>${summary.slots}</strong>/${state.slots.length}</span></span>
+    <span title="Tổng chỗ trả xe dùng chung và ô đỗ cá nhân còn trống tại các Hub trực tuyến">${icon("park", 14)} <span>TỔNG Ô TRỐNG: <strong>${summary.slots}</strong>/${state.slots.length}</span></span>
     <span>${icon("plug", 14)} <span>CỔNG SẠC SẴN SÀNG: <strong>${summary.ports}</strong>/${state.ports.length}</span></span>
     <span>${icon("navigation", 14)} <span>HUB TRỰC TUYẾN: <strong>${summary.hubs}</strong>/${state.hubs.length}</span></span>
-  </div><p class="status-message">Sẵn sàng: Chọn Hub hoặc chức năng bên trái để thao tác.</p></div>`;
+  </div><p class="status-message">${esc(hint)}</p></div>`;
 }
 
 function accountProfile(user) {
-  return user.username === "student01"
-    ? { name: "Trần Tiến Thành", studentCode: "2413181" }
-    : user;
+  return { name: user.name || user.username, studentCode: user.studentCode };
 }
 
 function endSession() {
@@ -252,11 +283,25 @@ function render() {
   const now = store.now();
   const summary = networkSummary(state, now);
   if (!user) {
+    lastRouteKey = "";
     app.innerHTML = landingView(state, summary);
     return;
   }
 
   const current = route.key;
+  const sameRoute = current === lastRouteKey;
+  const savedScroll = sameRoute
+    ? {
+        winX: window.scrollX,
+        winY: window.scrollY,
+        main: document.querySelector("#main")?.scrollTop ?? 0,
+        side: document.querySelector("#sidebar")?.scrollTop ?? 0,
+        inspector: document.querySelector(".hub-inspector")?.scrollTop ?? 0,
+        lists: [...document.querySelectorAll(".hub-detail-list, .vehicle-list")].map((el) => el.scrollTop),
+        tables: [...document.querySelectorAll(".table-panel")].map((el) => [el.scrollLeft, el.scrollTop]),
+      }
+    : null;
+  lastRouteKey = current;
   const isOperator = route.role === "operator";
   const explorer = current === "student/hub-search";
   const { roles } = user;
@@ -297,17 +342,35 @@ function render() {
         <div class="sidebar-foot">
           <div class="sidebar-status">
             <span><i class="status-dot"></i> Campus Grid: ${summary.hubs}/${state.hubs.length} Hub</span>
-            ${!isOperator ? `<p><span>Số dư khả dụng</span><strong>${money(user.balance - user.held)}</strong></p>` : ""}
             <button data-command="demo">${icon("settings", 14)} Điều khiển demo</button>
           </div>
           <a class="back-home" href="#/">${icon("home", 14)} Quay về trang giới thiệu</a>
         </div>
       </aside>
       <div class="workspace">
-        ${statusBar(state, summary)}
+        ${statusBar(state, summary, current)}
         <main class="main ${explorer ? "main-explorer" : ""}" id="main">${pageContent(route, state, user, now)}</main>
       </div>
     </div>`;
+  if (savedScroll) {
+    const main = document.querySelector("#main");
+    const side = document.querySelector("#sidebar");
+    const inspector = document.querySelector(".hub-inspector");
+    if (main) main.scrollTop = savedScroll.main;
+    if (side) side.scrollTop = savedScroll.side;
+    if (inspector) inspector.scrollTop = savedScroll.inspector;
+    document.querySelectorAll(".hub-detail-list, .vehicle-list").forEach((el, index) => {
+      if (savedScroll.lists[index] !== undefined) el.scrollTop = savedScroll.lists[index];
+    });
+    document.querySelectorAll(".table-panel").forEach((el, index) => {
+      const pos = savedScroll.tables[index];
+      if (pos) {
+        el.scrollLeft = pos[0];
+        el.scrollTop = pos[1];
+      }
+    });
+    window.scrollTo(savedScroll.winX, savedScroll.winY);
+  }
 }
 
 function refreshTimers() {
@@ -335,11 +398,7 @@ function updateChargeReadings() {
     );
     if (!session) continue;
     const reading = ChargingSessionService.chargeReading(store.state, session, store.now());
-    element.textContent =
-      reading.energyKwh.toLocaleString("vi-VN", { maximumFractionDigits: 3 }) +
-      " kWh · " +
-      money(reading.cost) +
-      (session.status === "CHARGING" ? " tạm tính" : "");
+    element.textContent = chargingEstimateText(reading);
   }
 }
 
@@ -448,7 +507,7 @@ const shellCommands = {
 
 async function execute(action, payload = {}) {
   try {
-    await store.withExclusive(() => {
+    const outcome = await store.withExclusive(() => {
       if (Object.hasOwn(shellCommands, action)) {
         shellCommands[action](payload);
         return;
@@ -465,18 +524,27 @@ async function execute(action, payload = {}) {
       const result = operator ? AuditLogService.runOperatorTransaction(store, user, action, payload, change)
         : store.transaction(change);
       processPendingEffects(store);
-      if (action === "simulation.run") ui.savedScenarioId = "";
-      render();
-      if (action === "bookVehicle") {
-        dialog.close();
-        go("student/pickup-return");
-      }
-      const error = result?.operationError;
-      notify(
-        typeof result === "string" ? result : error || "Đã ghi nhận thay đổi.",
-        !!error,
-      );
+      return { result };
     });
+    if (!outcome) return;
+    const { result } = outcome;
+    // IndexedDB commits when the exclusive callback finishes; show success only afterward.
+    if (action === "simulation.run") ui.savedScenarioId = "";
+    render();
+    if (action === "bookVehicle") {
+      dialog.close();
+      go("student/pickup-return");
+    }
+    if ((action === "confirmPickup" && result?.status === "ACTIVE") ||
+        (action === "finishReturn" && result?.status === "COMPLETED")) {
+      showTripSuccess(result, action === "confirmPickup");
+      return;
+    }
+    const error = result?.operationError;
+    notify(
+      typeof result === "string" ? result : error || "Đã ghi nhận thay đổi.",
+      !!error,
+    );
   } catch (error) {
     if (action === "authenticate" || (action === "bookVehicle" && dialog.open)) {
       const errorLine = dialog.querySelector(".error-line");
@@ -490,6 +558,16 @@ async function execute(action, payload = {}) {
 }
 
 document.addEventListener("click", (event) => {
+  const hubTrigger = event.target.closest("tr")?.querySelector("[data-select-hub]");
+  if (hubTrigger && !event.target.closest("a")) {
+    ui.hubId = hubTrigger.dataset.selectHub;
+    ui.opsHub = hubTrigger.dataset.selectHub;
+    ui.sourceId = hubTrigger.dataset.selectHub;
+    ui.dashboardMap = true;
+    render();
+    document.querySelector(".operator-map")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
   const element = event.target.closest("button,a");
   if (!element) return;
   if (element.hasAttribute("data-dialog-close")) {
@@ -508,6 +586,15 @@ document.addEventListener("click", (event) => {
   }
   if (element.hasAttribute("data-set")) {
     setUI(element.dataset.set, element.value);
+    return;
+  }
+  if (element.dataset.fillTarget) {
+    const scope = element.closest("form") || element.closest(".record") || document;
+    const input = scope.querySelector(`[name="${element.dataset.fillTarget}"]`);
+    if (input) {
+      input.value = element.dataset.fillValue || "";
+      input.focus();
+    }
     return;
   }
   if (element.dataset.command) {
