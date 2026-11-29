@@ -85,7 +85,7 @@ Hình 7 ghi `rollbackCommands`, còn Bảng 10 mô tả `compensateCommands`. Ng
 
 ### `OperationalStore`
 
-**MVP** · state, transaction(), config trong snapshot và localStorage. Giao dịch đồng bộ trong một phiên demo.
+**MVP** · state, transaction(), config trong snapshot lưu ở IndexedDB; nâng cấp được snapshot cũ từ localStorage. Web Locks tuần tự hóa giao dịch giữa các tab; `withExclusive()` chờ IndexedDB commit trước khi thông báo thành công.
 
 | Chữ ký | Mô tả |
 | --- | --- |

@@ -507,7 +507,7 @@ const shellCommands = {
 
 async function execute(action, payload = {}) {
   try {
-    await store.withExclusive(() => {
+    const outcome = await store.withExclusive(() => {
       if (Object.hasOwn(shellCommands, action)) {
         shellCommands[action](payload);
         return;
@@ -524,23 +524,27 @@ async function execute(action, payload = {}) {
       const result = operator ? AuditLogService.runOperatorTransaction(store, user, action, payload, change)
         : store.transaction(change);
       processPendingEffects(store);
-      if (action === "simulation.run") ui.savedScenarioId = "";
-      render();
-      if (action === "bookVehicle") {
-        dialog.close();
-        go("student/pickup-return");
-      }
-      if ((action === "confirmPickup" && result?.status === "ACTIVE") ||
-          (action === "finishReturn" && result?.status === "COMPLETED")) {
-        showTripSuccess(result, action === "confirmPickup");
-        return;
-      }
-      const error = result?.operationError;
-      notify(
-        typeof result === "string" ? result : error || "Đã ghi nhận thay đổi.",
-        !!error,
-      );
+      return { result };
     });
+    if (!outcome) return;
+    const { result } = outcome;
+    // IndexedDB commits when the exclusive callback finishes; show success only afterward.
+    if (action === "simulation.run") ui.savedScenarioId = "";
+    render();
+    if (action === "bookVehicle") {
+      dialog.close();
+      go("student/pickup-return");
+    }
+    if ((action === "confirmPickup" && result?.status === "ACTIVE") ||
+        (action === "finishReturn" && result?.status === "COMPLETED")) {
+      showTripSuccess(result, action === "confirmPickup");
+      return;
+    }
+    const error = result?.operationError;
+    notify(
+      typeof result === "string" ? result : error || "Đã ghi nhận thay đổi.",
+      !!error,
+    );
   } catch (error) {
     if (action === "authenticate" || (action === "bookVehicle" && dialog.open)) {
       const errorLine = dialog.querySelector(".error-line");

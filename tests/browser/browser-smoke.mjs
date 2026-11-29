@@ -21,8 +21,8 @@ try {
   });
   const base = process.env.DEMO_URL || "http://127.0.0.1:8000";
   const state = (tab = page) =>
-    tab.evaluate(() => navigator.locks.request("ehub_state", () => ({
-      ...JSON.parse(localStorage.getItem("ehub_state")),
+    tab.evaluate(() => navigator.locks.request("ehub_state", async () => ({
+      ...JSON.parse(await (await import("/src/infrastructure/shared-snapshot.js")).sharedSnapshot("ehub_state")),
       userId: sessionStorage.getItem("ehub_session_user"),
     })));
   const btn = (action) =>
@@ -109,13 +109,13 @@ try {
   }
   async function failNextTripWrite(status) {
     await page.evaluate((targetStatus) => {
-      const original = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (key, value) {
-        if (key === "ehub_state" && JSON.parse(value).trips.at(-1)?.status === targetStatus) {
-          Storage.prototype.setItem = original;
+      const original = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === "snapshots" && key === "ehub_state" && JSON.parse(value).trips.at(-1)?.status === targetStatus) {
+          IDBObjectStore.prototype.put = original;
           throw new DOMException("Test storage failure", "QuotaExceededError");
         }
-        return original.call(this, key, value);
+        return original.call(this, value, key);
       };
     }, status);
   }

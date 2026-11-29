@@ -16,6 +16,26 @@ import {
 
 const epoch = Date.UTC(2026, 10, 25, 1);
 const minute = 60000;
+test("UC05 ghi nhận đến đúng giờ khi ô chưa bàn giao rồi hết hạn mà không thay đổi tài khoản", async () => {
+  const { store, run, advance } = await setup();
+  store.login("dual01", "123456");
+  const account = store.user;
+  advance(76);
+  const input = { reservationId: "RES-P02" };
+  const attempt = run("checkInParking", input);
+  assert.equal(attempt.status, "CONFIRMED");
+  assert.match(attempt.operationError, /chưa thể bàn giao/);
+  advance(1);
+  assert.equal(run("checkInParking", input).checkInBlockedAt, attempt.checkInBlockedAt);
+  advance(15);
+  const expired = store.state.reservations.find((row) => row.id === input.reservationId);
+  assert.equal(expired.status, "EXPIRED");
+  assert.equal(expired.depositStatus, undefined);
+  assert.equal(expired.deposit, undefined);
+  assert.deepEqual(store.user, account);
+  assert.doesNotMatch(attempt.operationError, /cọc|ví|phạt/);
+  assert.equal(store.state.slots.find((slot) => slot.id === expired.slotId).vehicleId, "PV-02");
+});
 async function setup(storage) {
   const store = await demoStore({ now: () => epoch, storage });
   store.login("student01", "123456");
