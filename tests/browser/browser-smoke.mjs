@@ -231,7 +231,7 @@ try {
   assert.deepEqual(await sidebarLabels(), [
     "Giám sát mạng lưới",
     "Điều phối luân chuyển",
-    "Lập lịch sạc thông minh",
+    "Lập lịch sạc theo quy tắc ưu tiên",
     "Xử lý sự cố kỹ thuật",
     "Mô phỏng What-if",
     "Đồng bộ cảm biến IoT",

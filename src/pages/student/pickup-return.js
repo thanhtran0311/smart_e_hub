@@ -9,6 +9,9 @@ import {
   select,
   time,
   empty,
+  stepHint,
+  simBox,
+  fillCodeButton,
 } from "../../components/ui.js";
 import { slotAvailable } from "../../domain/resources.js";
 import { ChargingSessionService } from "../../application/charging.js";
@@ -42,16 +45,28 @@ function heading(id, status, detail) {
 
 function pickupConfirmation(s, r, params, identity) {
   if (r.status === "UNLOCKED")
-    return button("Xác nhận đã nhận xe", "confirmPickup", params);
+    return (
+      stepHint("Bước 3/4 · Kiểm tra xe & nhận", "Xe đã mở khóa. Kiểm tra an toàn rồi xác nhận bắt đầu chuyến.") +
+      button("Xác nhận đã nhận xe", "confirmPickup", params)
+    );
   const connection = ChargingSessionService.chargingConnection(s, r.vehicleId);
   if (!connection)
-    return form("unlockAck", identity + outcome() + submit("Nhận phản hồi mở khóa"));
+    return (
+      stepHint("Bước 2/4 · Mở khóa thiết bị", "Gửi lệnh mở khóa chốt và nhận phản hồi từ bộ điều khiển xe.") +
+      form("unlockAck", identity + simBox("Mô phỏng thiết bị / IoT", outcome()) + submit("Nhận phản hồi mở khóa"))
+    );
   const { schedule, port } = connection;
   if (schedule?.status === "CHARGING")
-    return form("stopChargingSafely", identity + outcome() + submit("Yêu cầu ngắt sạc an toàn"));
+    return (
+      stepHint("Bước 2/4 · Ngắt sạc an toàn", "Xe đang cắm sạc tại cổng. Cần ngắt điện an toàn trước khi rút cáp.") +
+      form("stopChargingSafely", identity + simBox("Mô phỏng thiết bị / IoT", outcome()) + submit("Yêu cầu ngắt sạc an toàn"))
+    );
   if (["STOPPED", "PLUGGED"].includes(schedule?.status) && port &&
       !port.relayOn && !port.sensorRelayOn && !port.sensorOffline)
-    return button("Cảm biến xác nhận đã rút cáp", "disconnectPickupCharger", params);
+    return (
+      stepHint("Bước 2/4 · Rút cáp sạc", "Nguồn sạc đã ngắt. Xác nhận cảm biến đã rút cáp để tiếp tục mở khóa xe.") +
+      simBox("Mô phỏng cảm biến IoT", button("Cảm biến xác nhận đã rút cáp", "disconnectPickupCharger", params))
+    );
   return '<p class="muted">Cần đối soát cổng sạc trước khi mở khóa.</p>';
 }
 
@@ -61,6 +76,7 @@ function pickupCard(s, r) {
   let action;
   if (confirmed.includes(r.status)) {
     action =
+      stepHint("Bước 1/4 · Xác nhận xe tại Hub", "Nhập hoặc quét mã hiển thị trên xe (" + r.vehicleId + ") để bắt đầu nhận xe.") +
       form(
         "beginPickup",
         identity +
@@ -70,6 +86,7 @@ function pickupCard(s, r) {
               esc(r.vehicleId) +
               '">',
           ) +
+          fillCodeButton("code", r.vehicleId, "Điền mã xe") +
           submit("Bắt đầu nhận xe", "primary", "unlock"),
       ) + button("Hủy giữ xe", "cancelBooking", params, "secondary") +
       '<details><summary>Ghi lý do hủy</summary>' + form("cancelBooking", identity +
@@ -110,7 +127,9 @@ function journeyCard(s, t) {
   const identity = hidden("tripId", t.id);
   let body = "";
   if (!t.departed)
-    body = button("Cảm biến xác nhận xe rời ô", "leaveSlot", { tripId: t.id });
+    body =
+      stepHint("Bước 4/4 · Đưa xe rời ô đỗ", "Đưa xe ra khỏi ô nguồn. Ô đỗ chỉ được giải phóng khi cảm biến xác nhận xe rời vị trí.") +
+      simBox("Mô phỏng cảm biến IoT", button("Cảm biến xác nhận xe rời ô", "leaveSlot", { tripId: t.id }));
   else if (t.status === "ACTIVE") {
     const available = s.hubs.filter(
       (h) =>
@@ -122,36 +141,43 @@ function journeyCard(s, t) {
             slotAvailable(s, slot),
         ),
     );
-    body = form(
-      "requestReturn",
-      identity +
-        field(
-          "Hub muốn trả xe",
-          select(
-            "hubId",
-            s.hubs.map((h) => [h.id, h.name]),
-            available.find((h) => h.id !== t.pickupHubId)?.id ||
-              available[0]?.id,
-          ),
-        ) +
-        submit("Giữ chỗ trả xe"),
-    );
+    body =
+      stepHint("Trả xe 1/3 · Chọn Hub đích", "Chọn Hub đang hoạt động và còn chỗ trống để giữ chốt trả xe.") +
+      form(
+        "requestReturn",
+        identity +
+          field(
+            "Hub muốn trả xe",
+            select(
+              "hubId",
+              s.hubs.map((h) => [h.id, h.name]),
+              available.find((h) => h.id !== t.pickupHubId)?.id ||
+                available[0]?.id,
+            ),
+          ) +
+          submit("Giữ chỗ trả xe"),
+      );
   } else if (t.status === "RETURN_PENDING") {
-    body = form(
-      "lockReturn",
-      identity +
-        field(
-          "Mã xe tại chốt",
-          '<input required name="vehicleId" value="' + esc(t.vehicleId) + '">',
-        ) +
-        field(
-          "Mã ô trả",
-          '<input required name="slotId" value="' + esc(t.returnSlotId) + '">',
-        ) +
-        field("Cảm biến chốt trả", select("dockEvidence", [["occupied", "Xác nhận xe đã vào chốt"], ["missing", "Chưa có bằng chứng"]])) +
-        outcome() +
-        submit("Xác minh chốt & khóa xe", "success", "lock"),
-    ) + '<details><summary>Đổi chốt trả xe</summary>' +
+    body =
+      stepHint("Trả xe 2/3 · Đưa xe vào chốt & khóa", "Đưa xe vào đúng chốt đã giữ, kiểm tra mã và xác minh khóa an toàn.") +
+      form(
+        "lockReturn",
+        identity +
+          field(
+            "Mã xe tại chốt",
+            '<input required name="vehicleId" value="' + esc(t.vehicleId) + '">',
+          ) +
+          field(
+            "Mã ô trả",
+            '<input required name="slotId" value="' + esc(t.returnSlotId) + '">',
+          ) +
+          simBox(
+            "Mô phỏng cảm biến & khóa chốt",
+            field("Cảm biến chốt trả", select("dockEvidence", [["occupied", "Xác nhận xe đã vào chốt"], ["missing", "Chưa có bằng chứng"]])) +
+              outcome(),
+          ) +
+          submit("Xác minh chốt & khóa xe", "success", "lock"),
+      ) + '<details><summary>Đổi chốt trả xe</summary>' +
       form(
         "requestReturn",
         identity +
@@ -162,19 +188,21 @@ function journeyCard(s, t) {
           submit("Giữ chốt trả khác", "secondary"),
       ) + "</details>";
   } else {
-    body = form(
-      "finishReturn",
-      identity +
-        field(
-          "Tình trạng sau chuyến",
-          select("issue", [
-            ["", "Bình thường"],
-            ["true", "Cần kiểm tra kỹ thuật"],
-          ]),
-        ) +
-        field("Mô tả sự cố (tùy chọn)", '<input name="issueDescription" maxlength="240">') +
-        submit("Đối soát & hoàn tất chuyến", "success", "check"),
-    );
+    body =
+      stepHint("Trả xe 3/3 · Đối soát & hoàn tất", "Ghi nhận tình trạng xe sau chuyến (nếu có sự cố) rồi chốt hoàn tất hành trình.") +
+      form(
+        "finishReturn",
+        identity +
+          field(
+            "Tình trạng sau chuyến",
+            select("issue", [
+              ["", "Bình thường"],
+              ["true", "Cần kiểm tra kỹ thuật"],
+            ]),
+          ) +
+          field("Mô tả sự cố (tùy chọn)", '<input name="issueDescription" maxlength="240">') +
+          submit("Đối soát & hoàn tất chuyến", "success", "check"),
+      );
   }
   return (
     '<article class="record">' +

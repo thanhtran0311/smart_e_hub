@@ -222,6 +222,11 @@ export class OperationalStore {
       const next = cloneOperationalState(this.state);
       const value = change(next, this.now());
       if (value?.then) throw new Error("Giao dịch phải kết thúc đồng bộ.");
+      for (const logKey of ["telemetry", "audit"]) {
+        if (Array.isArray(next[logKey]) && next[logKey].length > 250) {
+          next[logKey].splice(0, next[logKey].length - 250);
+        }
+      }
       next.revision++;
       this.#persist(next);
       return value;

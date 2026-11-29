@@ -45,14 +45,21 @@ function vehicleCard(vehicle, user) {
   </article>`;
 }
 
-function hubInspector(s, hub, stats, vehicles, user) {
+function hubInspector(s, hub, stats, vehicles, user, hasFilter) {
   return `<div class="hub-overview">
     <div class="hub-heading"><span class="hub-code">HUB #${esc(hub.id)}</span>${badge(stats.online ? "ONLINE" : "OFFLINE")}</div>
     <h2>${esc(hub.name)}</h2>
     <p>${icon("pin", 14)} ${esc(hub.location)}</p>
   </div>
   <div class="hub-resources">
-    ${resourceCard("Xe chia sẻ", "bike", stats.availableVehicles, 0, "Khả dụng (Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "%)", "hub-bikes")}
+    ${resourceCard(
+      "Xe chia sẻ",
+      "bike",
+      vehicles.length,
+      hasFilter ? stats.totalAvailable : 0,
+      hasFilter ? "Phù hợp bộ lọc" : "Khả dụng (Pin ≥ " + esc(s.config.params.MIN_SOC_BOOK_PCT) + "%)",
+      "hub-bikes",
+    )}
     ${resourceCard("Ô đỗ trống", "park", stats.freeSlots, stats.totalSlots, "Sẵn sàng nhận xe")}
     ${resourceCard("Cổng sạc", "plug", stats.freePorts, stats.totalPorts, "Cổng sạc tại Hub", "hub-ports")}
   </div>
@@ -80,12 +87,18 @@ export function searchView(s, user, ui, now = Date.now()) {
     },
     now,
   );
-  const filtered = snapshots.filter((row) => !(ui.type || ui.high) || row.vehicles.length);
+  const hasFilter = Boolean(ui.type || ui.high);
+  const filtered = snapshots.filter((row) => !hasFilter || row.vehicles.length);
   const selected = filtered.find(({ hub }) => hub.id === ui.hubId) || filtered[0];
-  const hubs = filtered.map(({ hub }) => ({
-    hub,
-    stats: hubMetrics(s, hub.id, now),
-  }));
+  const hubs = filtered.map(({ hub, vehicles }) => {
+    const metrics = hubMetrics(s, hub.id, now);
+    return {
+      hub,
+      stats: hasFilter
+        ? { ...metrics, availableVehicles: vehicles.length, totalAvailable: metrics.availableVehicles }
+        : metrics,
+    };
+  });
   const active = hubs.find(({ hub }) => hub.id === selected?.hub.id);
   const firstHub = s.hubs[0];
   return `<section class="explorer" aria-labelledby="explorer-title">
@@ -105,7 +118,7 @@ export function searchView(s, user, ui, now = Date.now()) {
         ${field("Bán kính", select("nearbyRadius", [[0.5, "0,5 km"], [1, "1 km"], [2, "2 km"], [5, "5 km"]],
           ui.nearbyRadius || "1").replace("<select ", '<select data-setting="nearbyRadius" '))}
       </details>
-      ${active ? hubInspector(s, active.hub, active.stats, selected.vehicles, user) : empty("Chưa tìm thấy Hub phù hợp.")}
+      ${active ? hubInspector(s, active.hub, active.stats, selected.vehicles, user, hasFilter) : empty("Chưa tìm thấy Hub phù hợp.")}
       <div class="hub-list" role="group" aria-label="Danh sách Hub">
         ${hubs.map(({ hub, stats }) => `<button class="hub-choice" type="button" data-set="hubId" value="${esc(hub.id)}" aria-pressed="${hub.id === selected?.hub.id}">
           <span class="status-dot ${stats.online ? "" : "offline"}"></span><span>${esc(hub.name)}</span>${icon("chevron", 14)}

@@ -36,6 +36,7 @@ let ui = {};
 let menu = false;
 let toastTimer;
 let loginTarget = "";
+let lastRouteKey = "";
 
 function notify(message, error = false) {
   clearTimeout(toastTimer);
@@ -123,7 +124,7 @@ const navItems = {
   "student/parking-charging": ["Đỗ & Sạc xe cá nhân", "plug"],
   "operator/network-dashboard": ["Giám sát mạng lưới", "chart"],
   "operator/vehicle-dispatch": ["Điều phối luân chuyển", "route"],
-  "operator/charging-schedule": ["Lập lịch sạc thông minh", "bolt"],
+  "operator/charging-schedule": ["Lập lịch sạc theo quy tắc ưu tiên", "bolt"],
   "operator/incidents": ["Xử lý sự cố kỹ thuật", "wrench"],
   "operator/what-if": ["Mô phỏng What-if", "sliders"],
   "operator/telemetry": ["Đồng bộ cảm biến IoT", "radio"],
@@ -211,19 +212,30 @@ function landingView(state, summary) {
   </div>`;
 }
 
-function statusBar(state, summary) {
+const routeHints = {
+  "student/hub-search": "Chọn Hub trên bản đồ để xem xe đủ pin và đặt giữ chỗ.",
+  "student/pickup-return": "Thực hiện tuần tự từng bước nhận xe, rời ô và trả xe tại Hub đích.",
+  "student/parking-charging": "1. Đặt chỗ đỗ → 2. Xác nhận xe vào ô & đăng ký sạc → 3. Cắm và kích hoạt sạc.",
+  "operator/network-dashboard": "Theo dõi tải từng Hub, cảnh báo mất kết nối và xuất báo cáo.",
+  "operator/vehicle-dispatch": "Chọn Hub nguồn, Hub đích, xe đủ pin để giữ chỗ nhận trước khi vận chuyển.",
+  "operator/charging-schedule": "Sắp xếp ưu tiên hàng đợi sạc mà không ngắt phiên đang cấp điện.",
+  "operator/incidents": "Ngắt nguồn an toàn → Cách ly thiết bị → Gửi phiếu bảo trì và xử lý đơn ảnh hưởng.",
+  "operator/what-if": "Chạy thử kịch bản trên bản chụp riêng, kiểm tra độ tin cậy trước khi áp dụng.",
+  "operator/telemetry": "Phát gói tin mô phỏng để kiểm tra lọc trùng, gói trễ và cảnh báo timeout.",
+};
+
+function statusBar(state, summary, routeKey) {
+  const hint = routeHints[routeKey] || "Sẵn sàng: Chọn Hub hoặc chức năng bên trái để thao tác.";
   return `<div class="status-bar"><div class="status-pills">
     <span>${icon("bike", 14)} <span>XE KHẢ DỤNG: <strong>${summary.vehicles}</strong></span></span>
     <span>${icon("park", 14)} <span>Ô ĐỖ TRỐNG: <strong>${summary.slots}</strong>/${state.slots.length}</span></span>
     <span>${icon("plug", 14)} <span>CỔNG SẠC SẴN SÀNG: <strong>${summary.ports}</strong>/${state.ports.length}</span></span>
     <span>${icon("navigation", 14)} <span>HUB TRỰC TUYẾN: <strong>${summary.hubs}</strong>/${state.hubs.length}</span></span>
-  </div><p class="status-message">Sẵn sàng: Chọn Hub hoặc chức năng bên trái để thao tác.</p></div>`;
+  </div><p class="status-message">${esc(hint)}</p></div>`;
 }
 
 function accountProfile(user) {
-  return user.username === "student01"
-    ? { name: "Trần Tiến Thành", studentCode: "2413181" }
-    : user;
+  return { name: user.name || user.username, studentCode: user.studentCode };
 }
 
 function endSession() {
@@ -252,11 +264,25 @@ function render() {
   const now = store.now();
   const summary = networkSummary(state, now);
   if (!user) {
+    lastRouteKey = "";
     app.innerHTML = landingView(state, summary);
     return;
   }
 
   const current = route.key;
+  const sameRoute = current === lastRouteKey;
+  const savedScroll = sameRoute
+    ? {
+        winX: window.scrollX,
+        winY: window.scrollY,
+        main: document.querySelector("#main")?.scrollTop ?? 0,
+        side: document.querySelector("#sidebar")?.scrollTop ?? 0,
+        inspector: document.querySelector(".hub-inspector")?.scrollTop ?? 0,
+        lists: [...document.querySelectorAll(".hub-detail-list, .vehicle-list")].map((el) => el.scrollTop),
+        tables: [...document.querySelectorAll(".table-panel")].map((el) => [el.scrollLeft, el.scrollTop]),
+      }
+    : null;
+  lastRouteKey = current;
   const isOperator = route.role === "operator";
   const explorer = current === "student/hub-search";
   const { roles } = user;
@@ -304,10 +330,29 @@ function render() {
         </div>
       </aside>
       <div class="workspace">
-        ${statusBar(state, summary)}
+        ${statusBar(state, summary, current)}
         <main class="main ${explorer ? "main-explorer" : ""}" id="main">${pageContent(route, state, user, now)}</main>
       </div>
     </div>`;
+  if (savedScroll) {
+    const main = document.querySelector("#main");
+    const side = document.querySelector("#sidebar");
+    const inspector = document.querySelector(".hub-inspector");
+    if (main) main.scrollTop = savedScroll.main;
+    if (side) side.scrollTop = savedScroll.side;
+    if (inspector) inspector.scrollTop = savedScroll.inspector;
+    document.querySelectorAll(".hub-detail-list, .vehicle-list").forEach((el, index) => {
+      if (savedScroll.lists[index] !== undefined) el.scrollTop = savedScroll.lists[index];
+    });
+    document.querySelectorAll(".table-panel").forEach((el, index) => {
+      const pos = savedScroll.tables[index];
+      if (pos) {
+        el.scrollLeft = pos[0];
+        el.scrollTop = pos[1];
+      }
+    });
+    window.scrollTo(savedScroll.winX, savedScroll.winY);
+  }
 }
 
 function refreshTimers() {
@@ -490,6 +535,16 @@ async function execute(action, payload = {}) {
 }
 
 document.addEventListener("click", (event) => {
+  const hubTrigger = event.target.closest("tr")?.querySelector("[data-select-hub]");
+  if (hubTrigger && !event.target.closest("a")) {
+    ui.hubId = hubTrigger.dataset.selectHub;
+    ui.opsHub = hubTrigger.dataset.selectHub;
+    ui.sourceId = hubTrigger.dataset.selectHub;
+    ui.dashboardMap = true;
+    render();
+    document.querySelector(".operator-map")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
   const element = event.target.closest("button,a");
   if (!element) return;
   if (element.hasAttribute("data-dialog-close")) {
@@ -508,6 +563,15 @@ document.addEventListener("click", (event) => {
   }
   if (element.hasAttribute("data-set")) {
     setUI(element.dataset.set, element.value);
+    return;
+  }
+  if (element.dataset.fillTarget) {
+    const scope = element.closest("form") || element.closest(".record") || document;
+    const input = scope.querySelector(`[name="${element.dataset.fillTarget}"]`);
+    if (input) {
+      input.value = element.dataset.fillValue || "";
+      input.focus();
+    }
     return;
   }
   if (element.dataset.command) {

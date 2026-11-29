@@ -10,6 +10,8 @@ import {
   select,
   submit,
   time,
+  stepHint,
+  simBox,
 } from "../../components/ui.js";
 import { campusMap } from "../../components/hub-map.js";
 import { hubMetrics } from "../../domain/resources.js";
@@ -31,6 +33,10 @@ const updateTime = new Intl.DateTimeFormat("vi-VN", {
 const row = (body) => '<div class="row">' + body + "</div>";
 const muted = (text) => '<small class="muted">' + esc(text) + "</small>";
 const hubName = (s, id) => s.hubs.find((h) => h.id === id)?.name || id;
+const userLabel = (s, id) => {
+  const user = s.users.find((u) => u.id === id);
+  return user ? user.name + " (" + user.username + ")" : id;
+};
 const options = (rows) => rows.map((x) => [x.id, x.name || x.id]);
 const hidden = (name, value, json = false) =>
   '<input type="hidden" name="' +
@@ -100,8 +106,9 @@ function network(s, now, ui) {
       stats.nearFull && "Gần đầy ô đỗ",
       stats.needsRebalance && "Thiếu xe · Cần điều phối",
     ].filter(Boolean);
+    const selected = hub.id === active.hub.id && ui.dashboardMap;
     return `<tr>
-      <td><strong>${esc(hub.name)}</strong>${muted("Mã trạm: " + hub.id + " • " + hub.location)}</td>
+      <td><button type="button" class="hub-row-btn${selected ? " active-hub" : ""}" data-select-hub="${esc(hub.id)}" title="Nhấn để xem Hub trên bản đồ và thao tác nhanh"><strong>${esc(hub.name)}</strong></button>${muted("Mã trạm: " + hub.id + " • " + hub.location)}</td>
       <td class="accent-text"><strong>${stats.availableVehicles} xe</strong></td>
       <td><strong>${occupied}/${stats.totalSlots} ô (${occupancy}%)</strong>
         <span class="occupancy" aria-hidden="true"><span style="width:${occupancy}%"></span></span></td>
@@ -113,18 +120,52 @@ function network(s, now, ui) {
         : "Chưa có dữ liệu"}</td>
     </tr>`;
   }).join("");
+  const activeVehicles = s.vehicles.filter((vehicle) => vehicle.hubId === active.hub.id);
+  const parkedPrivate = s.slots.filter((slot) =>
+    slot.hubId === active.hub.id && slot.type === "PRIVATE" && slot.vehicleId
+  );
+  const activePorts = s.ports.filter((port) => port.hubId === active.hub.id);
+  const activeVehicleList = [
+    ...activeVehicles.map((vehicle) => line(
+      vehicle.name || vehicle.id,
+      vehicle.id + " · Ô " + (vehicle.slotId || "—") + " · Pin " + vehicle.soc + "%" +
+        (vehicle.blocked ? " · Đã chặn cấp phát" : ""),
+      badge(vehicle.inspectionStatus || vehicle.status),
+    )),
+    ...parkedPrivate.map((slot) => line(
+      "Xe cá nhân " + slot.vehicleId,
+      "Ô " + slot.id + " · Đang đỗ tại Hub",
+      badge(slot.inspectionStatus || slot.status),
+    )),
+  ].join("") || empty("Chưa có phương tiện nào đang đỗ tại Hub này.");
+  const activePortList = activePorts.map((port) => line(
+    port.id,
+    port.powerKw + " kW · " + (port.connector || "—") +
+      (port.vehicleId ? " · Đang gắn " + port.vehicleId : ""),
+    badge(port.inspectionStatus || port.status),
+  )).join("") || empty("Hub chưa có cổng sạc.");
   return `<header class="page-heading"><h1>Giám sát trạng thái toàn mạng lưới</h1>
       <div class="row">${field("Định dạng", setting("networkFormat", [["json", "JSON"], ["csv", "CSV"]], format))}
       <a class="btn secondary" download="smart-e-hub-network.${format}" href="${esc(downloadUrl)}">${icon("download", 14)} Xuất báo cáo</a></div></header>
     ${table(["Mã & tên Mobility Hub", "Xe khả dụng", "Tỷ lệ lấp đầy bãi đỗ", "Pin TB", "Cổng sạc", "Trạng thái tải & kết nối", "Cập nhật cuối"], rows, "Tình trạng từng Hub")}
     <div class="grid dashboard-details">
-      <details class="panel" data-details="dashboardMap"${ui.dashboardMap ? " open" : ""}><summary>Bản đồ vận hành</summary>
+      <details class="panel" data-details="dashboardMap"${ui.dashboardMap ? " open" : ""}><summary>Bản đồ vận hành &amp; chi tiết Hub</summary>
         <div class="map-area operator-map">${campusMap(hubs, active.hub.id)}</div>
         ${
         line(active.hub.name,
           "Cập nhật cuối " + time(active.hub.lastTelemetryAt) + " · " +
-          active.stats.availableVehicles + " xe · " + active.stats.freeSlots + " ô trống",
+          active.stats.availableVehicles + " xe khả dụng · " + active.stats.freeSlots + " ô trống",
           badge(active.stats.online ? "ONLINE" : "OFFLINE"))}
+        <p class="subhead">Phương tiện tại Hub (${activeVehicles.length + parkedPrivate.length})</p>
+        <div class="hub-detail-list">${activeVehicleList}</div>
+        <p class="subhead">Cổng sạc tại Hub (${activePorts.length})</p>
+        <div class="hub-detail-list">${activePortList}</div>
+        <div class="row">
+          <a class="btn secondary" href="#/operator/vehicle-dispatch">Điều phối xe</a>
+          <a class="btn secondary" href="#/operator/charging-schedule">Lịch sạc Hub này</a>
+          <a class="btn secondary" href="#/operator/incidents">Sự cố tại Hub</a>
+          <a class="btn secondary" href="#/operator/telemetry">Telemetry IoT</a>
+        </div>
       </details>
       <details class="panel" data-details="dashboardLog"${ui.dashboardLog ? " open" : ""}><summary>Nhật ký vận hành</summary>
         ${s.audit.slice(-8).reverse().map((a) => line(a.message || a.action,
@@ -276,14 +317,17 @@ function chargeView(s, now, ui) {
             priority,
           ),
         ) +
-        field("Phản hồi cổng khi đủ điều kiện", setting("scheduleOutcome", [
-          ["ok", "Xác nhận cấp điện"], ["timeout", "Không phản hồi"], ["fault", "Báo lỗi"],
-        ], ui.scheduleOutcome || "ok")) +
-        ((ui.scheduleOutcome && ui.scheduleOutcome !== "ok")
-          ? field("Cổng mô phỏng phản hồi", setting("scheduleFailurePort", [
-              ["", "Tất cả cổng"], ...options(s.ports.filter((port) => port.hubId === id)),
-            ], ui.scheduleFailurePort || ""))
-          : "") +
+        simBox(
+          "Mô phỏng phản hồi thiết bị",
+          field("Phản hồi cổng khi đủ điều kiện", setting("scheduleOutcome", [
+            ["ok", "Xác nhận cấp điện"], ["timeout", "Không phản hồi"], ["fault", "Báo lỗi"],
+          ], ui.scheduleOutcome || "ok")) +
+            ((ui.scheduleOutcome && ui.scheduleOutcome !== "ok")
+              ? field("Cổng mô phỏng phản hồi", setting("scheduleFailurePort", [
+                  ["", "Tất cả cổng"], ...options(s.ports.filter((port) => port.hubId === id)),
+                ], ui.scheduleFailurePort || ""))
+              : ""),
+        ) +
         button("Áp dụng kế hoạch", "schedule.apply", {
           hubId: id,
           priorityId: priority,
@@ -312,8 +356,9 @@ function chargeView(s, now, ui) {
 }
 
 function remedyForm(s, i, b, now) {
+  const owner = "Chủ đơn " + userLabel(s, b.userId);
   if (b.status !== "AFFECTED")
-    return line(b.id, "Chủ đơn " + b.userId, badge(b.remedyStatus || b.status));
+    return line(b.id, owner, badge(b.remedyStatus || b.status));
   const key = b.portId
     ? "portId"
     : b.type === "PARKING"
@@ -356,7 +401,7 @@ function remedyForm(s, i, b, now) {
             ),
         );
   return (
-    line(b.id, "Chủ đơn " + b.userId, badge("AFFECTED")) +
+    line(b.id, owner, badge("AFFECTED")) +
     form(
       "incident.remedy",
       hidden("id", i.id) +
@@ -423,42 +468,73 @@ function incidents(s, now, ui) {
               .map((i) => {
                 const wo = s.workOrders.find((w) => w.incidentId === i.id);
                 const inspectionStatus = assets.find((asset) => asset.id === i.targetId)?.inspectionStatus;
-                const stop = !closed(i) && s.ports.some((p) => p.id === i.targetId && p.relayOn)
-                  ? button("Yêu cầu ngắt điện an toàn", "incident.stopCharging", { id: i.id, outcome: "ok" }, "danger") +
-                    button("Mô phỏng ngắt điện lỗi", "incident.stopCharging", { id: i.id, outcome: "fault" }, "secondary")
+                const portEnergized = !closed(i) && s.ports.some((p) => p.id === i.targetId && p.relayOn);
+                const stop = portEnergized
+                  ? row(
+                      button("Yêu cầu ngắt điện an toàn", "incident.stopCharging", { id: i.id, outcome: "ok" }, "danger") +
+                      simBox("Mô phỏng lỗi thiết bị", button("Mô phỏng ngắt điện lỗi", "incident.stopCharging", { id: i.id, outcome: "fault" }, "secondary")),
+                    )
                   : "";
                 const controls = [
                   "ISOLATING",
                   "PENDING_CHECK",
                   "ALERT",
                 ].includes(i.status)
-                  ? button("Xác nhận cách ly an toàn", "incident.isolate", {
-                      id: i.id,
-                      outcome: "OK",
-                    }) +
-                    button(
-                      "Thiết bị không phản hồi",
-                      "incident.isolate",
-                      { id: i.id, outcome: "TIMEOUT" },
-                      "secondary",
-                    )
-                  : i.status === "ISOLATED"
-                    ? button("Gửi phiếu bảo trì", "incident.work", {
+                  ? row(
+                      button("Xác nhận cách ly an toàn", "incident.isolate", {
                         id: i.id,
                         outcome: "OK",
                       }) +
-                      button(
-                        "Mô phỏng gửi lỗi",
-                        "incident.work",
-                        { id: i.id, outcome: "TIMEOUT" },
-                        "secondary",
+                      simBox(
+                        "Mô phỏng lỗi thiết bị",
+                        button(
+                          "Thiết bị không phản hồi",
+                          "incident.isolate",
+                          { id: i.id, outcome: "TIMEOUT" },
+                          "secondary",
+                        ),
+                      ),
+                    )
+                  : i.status === "ISOLATED"
+                    ? row(
+                        button("Gửi phiếu bảo trì", "incident.work", {
+                          id: i.id,
+                          outcome: "OK",
+                        }) +
+                        simBox(
+                          "Mô phỏng lỗi gửi phiếu",
+                          button(
+                            "Mô phỏng gửi lỗi",
+                            "incident.work",
+                            { id: i.id, outcome: "TIMEOUT" },
+                            "secondary",
+                          ),
+                        ),
                       )
                     : i.status === "IN_REPAIR"
-                      ? (wo?.status === "SENT" ? button("Xác nhận đang sửa", "incident.workInProgress", { id: i.id }, "secondary") : "") +
-                        button("Xác nhận sửa xong", "incident.resolve", {
-                          id: i.id,
-                        })
+                      ? row(
+                          (wo?.status === "SENT" ? button("Xác nhận đang sửa", "incident.workInProgress", { id: i.id }, "secondary") : "") +
+                          button("Xác nhận sửa xong", "incident.resolve", {
+                            id: i.id,
+                          }),
+                        )
                       : "";
+                const stepGuide = closed(i) ? "" : portEnergized
+                  ? stepHint("Bước 1/3 · Ngắt điện trước khi cách ly", "Cổng đang cấp điện. Yêu cầu ngắt điện an toàn trước khi xác nhận cách ly.")
+                  : ["ISOLATING", "PENDING_CHECK", "ALERT"].includes(i.status)
+                    ? stepHint("Bước 1/3 · Cách ly an toàn", "Kiểm tra tài nguyên đã dừng/rút cáp an toàn rồi xác nhận cách ly.")
+                    : i.status === "ISOLATED"
+                      ? stepHint("Bước 2/3 · Gửi phiếu bảo trì", "Tài nguyên đã cách ly. Lập và gửi phiếu tới đơn vị bảo trì.")
+                      : i.status === "IN_REPAIR"
+                        ? stepHint("Bước 3/3 · Theo dõi & nghiệm thu", "Cập nhật tiến độ sửa chữa và xác nhận sửa xong để mở lại cấp phát.")
+                        : "";
+                const affectedList = (i.affected || [])
+                  .map((id) =>
+                    [...s.reservations, ...s.schedules].find(
+                      (b) => b.id === id,
+                    ),
+                  )
+                  .filter(Boolean);
                 return (
                   "<article>" +
                   line(
@@ -468,6 +544,7 @@ function incidents(s, now, ui) {
                       (incidentSeverities[i.severity] || "Trung bình"),
                     badge(i.status),
                   ) +
+                  stepGuide +
                   (closed(i) ? "" : '<details><summary>Phân loại và xếp mức độ</summary>' +
                     form("incident.classify",
                       hidden("id", i.id) +
@@ -475,7 +552,7 @@ function incidents(s, now, ui) {
                       field("Mức độ", select("severity", Object.entries(incidentSeverities), i.severity || "MEDIUM")) +
                       submit("Lưu phân loại", "secondary")) + "</details>") +
                   (inspectionStatus && !closed(i) ? line("Kiểm tra tài nguyên", i.targetId, badge(inspectionStatus)) : "") +
-                  row(stop + controls) +
+                  stop + controls +
                   (IncidentService.canCancel(s, i) ? '<details><summary>Hủy hồ sơ sự cố</summary>' +
                     form("incident.cancel", hidden("id", i.id) +
                       field("Lý do hủy", '<input name="reason" maxlength="240" required>') +
@@ -483,15 +560,10 @@ function incidents(s, now, ui) {
                   (i.cancelReason ? muted(i.cancelReason) : "") +
                   (wo ? line(wo.id, (s.teams.find((team) => team.id === wo.teamId)?.name || "Phiếu bảo trì") +
                     " · Ưu tiên " + (incidentSeverities[wo.priority || i.severity] || "Trung bình"), badge(wo.status)) : "") +
-                  (i.affected || [])
-                    .map((id) =>
-                      [...s.reservations, ...s.schedules].find(
-                        (b) => b.id === id,
-                      ),
-                    )
-                    .filter(Boolean)
-                    .map((b) => remedyForm(s, i, b, now))
-                    .join("") +
+                  (affectedList.length
+                    ? '<p class="subhead">Đơn đặt chỗ bị ảnh hưởng</p>' +
+                      affectedList.map((b) => remedyForm(s, i, b, now)).join("")
+                    : "") +
                   "</article>"
                 );
               })

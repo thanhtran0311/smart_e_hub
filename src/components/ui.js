@@ -136,6 +136,15 @@ export function field(label, html) {
 export function card(title, body, className = "") {
   return `<section class="panel ${esc(className)}"><h2>${esc(title)}</h2>${body}</section>`;
 }
+export function stepHint(step, detail) {
+  return `<div class="step-guide"><strong>${esc(step)}</strong><p>${esc(detail)}</p></div>`;
+}
+export function simBox(label, body) {
+  return `<div class="sim-box"><span class="sim-tag">${esc(label)}</span>${body}</div>`;
+}
+export function fillCodeButton(targetName, value, label = "Điền nhanh mã") {
+  return `<button type="button" class="btn quiet fill-code" data-fill-target="${esc(targetName)}" data-fill-value="${esc(value)}">${esc(label)}: ${esc(value)}</button>`;
+}
 export function empty(msg) {
   return '<p class="empty">' + esc(msg) + "</p>";
 }
