@@ -84,6 +84,45 @@ try {
     assert.equal(await roleSwitcherLabels.count(), 0);
     assert.doesNotMatch(await page.locator(".shell").innerText(), /Số dư|tiền cọc|giữ cọc|khấu trừ cọc/);
   }
+  const successTitle = (started) => started ? "Nhận xe thành công" : "Trả xe thành công";
+  async function assertTripPopup(started) {
+    const popup = page.getByRole("dialog", { name: successTitle(started), exact: true });
+    await popup.waitFor();
+    assert.equal(await page.locator("#toast").isVisible(), false);
+    const trip = (await state()).trips.at(-1);
+    assert.equal(trip.status, started ? "ACTIVE" : "COMPLETED");
+    const hubId = started ? trip.pickupHubId : trip.returnHubId;
+    const hub = (await state()).hubs.find((row) => row.id === hubId);
+    const details = popup.locator(".trip-success-details");
+    assert.match(await details.innerText(), new RegExp(trip.vehicleId));
+    await details.getByText(trip.id, { exact: true }).waitFor();
+    await details.getByText(hub.name, { exact: true }).waitFor();
+    assert.match(await popup.innerText(), started ? /Chuyến đi của bạn đã bắt đầu/ : /Chuyến đi đã kết thúc/);
+    assert.equal(await popup.evaluate((element) => element.scrollWidth <= element.clientWidth), true);
+    assert.equal(await popup.getByRole("button", { name: "Đã hiểu", exact: true }).evaluate((element) => element === document.activeElement), true);
+    if (process.env.TRIP_POPUP_SCREENSHOT_DIR) {
+      const size = page.viewportSize().width < 640 ? "mobile" : "desktop";
+      await page.screenshot({ path: process.env.TRIP_POPUP_SCREENSHOT_DIR + "/" + (started ? "pickup" : "return") + "-" + size + ".png" });
+    }
+    await popup.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+    await popup.waitFor({ state: "hidden" });
+  }
+  async function failNextTripWrite(status) {
+    await page.evaluate((targetStatus) => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "ehub_state" && JSON.parse(value).trips.at(-1)?.status === targetStatus) {
+          Storage.prototype.setItem = original;
+          throw new DOMException("Test storage failure", "QuotaExceededError");
+        }
+        return original.call(this, key, value);
+      };
+    }, status);
+  }
+  async function assertTripWriteFailed(started) {
+    await page.locator("#toast.error").getByText("Không lưu được trạng thái demo. Kiểm tra dung lượng hoặc quyền lưu trữ.", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("dialog", { name: successTitle(started), exact: true }).count(), 0);
+  }
 
   await page.goto(base);
   await assertLandingOnly();
@@ -163,7 +202,13 @@ try {
   await panel("beginPickup").locator("[name=code]").fill("E-102");
   await send("beginPickup");
   await send("unlockAck");
+  assert.equal(await page.getByRole("dialog", { name: successTitle(true), exact: true }).count(), 0);
+  await failNextTripWrite("ACTIVE");
   await btn("confirmPickup").click();
+  await assertTripWriteFailed(true);
+  assert.equal((await state()).trips.length, 0);
+  await btn("confirmPickup").click();
+  await assertTripPopup(true);
   await btn("leaveSlot").click();
   assert.equal((await state()).trips.at(-1).departed, true);
   await page.reload();
@@ -178,10 +223,18 @@ try {
   await panel("requestReturn").locator("[name=hubId]").selectOption("H-02");
   await send("requestReturn");
   await send("lockReturn");
+  assert.equal((await state()).trips.at(-1).status, "PENDING_VERIFICATION");
+  assert.equal(await page.getByRole("dialog", { name: successTitle(false), exact: true }).count(), 0);
+  await failNextTripWrite("COMPLETED");
   await send("finishReturn");
+  await assertTripWriteFailed(false);
+  assert.equal((await state()).trips.at(-1).status, "PENDING_VERIFICATION");
+  await send("finishReturn");
+  await assertTripPopup(false);
   assert.equal((await state()).trips.at(-1).status, "COMPLETED");
-  console.log("PASS · tra cứu, đặt, mở khóa, rời ô, tải lại, trả xe");
+  console.log("PASS · tra cứu, đặt, nhận/trả xe có popup sau commit, lỗi ghi không báo thành công, tải lại");
 
+  await page.setViewportSize({ width: 1365, height: 920 });
   await link("student/hub-search");
   assert.match(await page.locator('.map-pin[value="H-01"]').innerText(), /7 xe khả dụng/);
   assert.match(await page.locator('.map-pin[value="H-02"]').innerText(), /2 xe khả dụng/);
@@ -200,12 +253,14 @@ try {
   await btn("disconnectPickupCharger").click();
   await send("unlockAck");
   await btn("confirmPickup").click();
+  await assertTripPopup(true);
   assert.equal((await state()).trips.at(-1).vehicleId, "E-304");
   await btn("leaveSlot").click();
   await panel("requestReturn").locator("[name=hubId]").selectOption("H-03");
   await send("requestReturn");
   await send("lockReturn");
   await send("finishReturn");
+  await assertTripPopup(false);
   console.log("PASS · xe đang sạc giữ khóa khi timeout, rút cáp rồi mới mở khóa");
   await link("student/parking-charging");
   const parking = panel("bookParking");
@@ -283,6 +338,25 @@ try {
   for (let i = 0; i < 5; i++) await boxes.nth(i).check();
   await send("dispatch.create");
   await btn("dispatch.start").click();
+  const inTransit = (await state()).orders.at(-1);
+  const destinationSlot = inTransit.items[0].slotId;
+  await link("operator/telemetry");
+  await page.locator("select[name=opsHub]").selectOption(inTransit.destId);
+  await page.locator("select[name=telemetryDevice]").selectOption(destinationSlot);
+  await panel("telemetry.emit").locator("[name=mode]").selectOption("sensorOffline");
+  await send("telemetry.emit");
+  await link("operator/vehicle-dispatch");
+  await page.getByRole("button", { name: "Đã đến", exact: true }).first().click();
+  await page.getByText("Cảm biến ô đích mất kết nối hoặc quá hạn. Chờ telemetry mới trước khi xác nhận bàn giao.", { exact: true }).waitFor();
+  const blocked = await state();
+  assert.equal(blocked.orders.at(-1).status, "IN_TRANSIT");
+  assert.equal(blocked.orders.at(-1).items[0].status, "IN_TRANSIT");
+  assert.equal(blocked.slots.find((slot) => slot.id === destinationSlot).holdId, inTransit.id);
+  await link("operator/telemetry");
+  await send("telemetry.emit");
+  assert.equal((await state()).slots.find((slot) => slot.id === destinationSlot).sensorOffline, false);
+  await page.locator("select[name=opsHub]").selectOption("H-01");
+  await link("operator/vehicle-dispatch");
   for (let i = 0; i < 4; i++)
     await page
       .getByRole("button", { name: "Đã đến", exact: true })
@@ -290,7 +364,7 @@ try {
       .click();
   await page.getByRole("button", { name: "Chưa bàn giao" }).first().click();
   assert.equal((await state()).orders.at(-1).status, "PARTIALLY_COMPLETED");
-  console.log("PASS · chặn route sai quyền, điều phối bàn giao 4/5 xe");
+  console.log("PASS · chặn route sai quyền, chặn bàn giao khi cảm biến offline, phục hồi và bàn giao 4/5 xe");
   await link("operator/charging-schedule");
   await btn("schedule.apply").click();
   assert.ok((await state()).plans.length);

@@ -33,6 +33,18 @@ function sensorPayload(type, input, resource) {
   }
 }
 
+function rememberAppliedEvent(state, sensor, event, now) {
+  const timeout = state.config.params.TELEMETRY_TIMEOUT_SEC * 1000;
+  const recent = sensor.recentEvents ?? state.telemetry.filter((row) =>
+    row.deviceId === event.deviceId && row.result === RESULT.APPLIED);
+  // Remember valid IDs throughout the acceptance window, not just the last 250 log rows.
+  sensor.recentEvents = recent.filter((row) => row.timestamp >= now - timeout)
+    .map(({ eventId, timestamp }) => ({ eventId, timestamp }));
+  sensor.recentEvents.push({ eventId: event.eventId, timestamp: event.timestamp });
+  sensor.lastEventId = event.eventId;
+  sensor.markOnline(event.timestamp);
+}
+
 export class TelemetryService {
   static telemetryDevices(state, hubId) {
     return [
@@ -62,6 +74,8 @@ export class TelemetryService {
       type: "PARKING_SPACE", source: "RETURN_DOCK", result: RESULT.APPLIED, timestamp, receivedAt: timestamp,
       payload: { occupied: true, tripId: trip.id, vehicleId: trip.vehicleId },
     });
+    const sensor = TelemetryService.registerSensor(state, slot.hubId, slot.id);
+    rememberAppliedEvent(state, sensor, event, timestamp);
     state.telemetry.push(event);
     return event;
   }
@@ -124,7 +138,7 @@ export class TelemetryService {
     const sensor = TelemetryService.registerSensor(state, hub.id, device.resource.id);
     if (event.result === RESULT.TIMEOUT) TelemetryService.markOffline(state, sensor, device.resource, now);
     else {
-      sensor.markOnline(event.timestamp);
+      rememberAppliedEvent(state, sensor, event, now);
       TelemetryService.updateState(state, device, hub, event, now);
     }
   }
@@ -141,23 +155,30 @@ export class TelemetryService {
     if (!device) throw new Error("Thiết bị không thuộc Hub đã chọn.");
     const { type, resource } = device;
     const deviceId = resource.id;
+    const sensor = state.sensors.find((row) => row.id === deviceId);
     const previous = state.telemetry.findLast((row) => row.deviceId === deviceId && row.result === RESULT.APPLIED);
-    if (input.mode === "duplicate" && !previous)
+    const lastEventId = sensor?.lastEventId ?? previous?.eventId;
+    // Hub heartbeats also come from the demo clock; compare packet timestamps separately.
+    const lastTimestamp = Math.max(sensor?.lastSeenAt ?? -Infinity, previous?.timestamp ?? -Infinity,
+      (type === "HUB" ? resource.measuredPowerAt : resource.lastTelemetryAt) ?? -Infinity);
+    if (input.mode === "duplicate" && !lastEventId)
       throw new Error("Hãy phát một gói hợp lệ cho thiết bị trước khi gửi lại.");
-    const eventId = input.eventId || (input.mode === "duplicate" && previous.eventId) || uid("MSG");
+    const eventId = input.eventId || (input.mode === "duplicate" && lastEventId) || uid("MSG");
     const timeout = state.config.params.TELEMETRY_TIMEOUT_SEC * 1000;
-    const timestamp = Number(input.timestamp ?? (input.mode === "late" ? (previous?.timestamp ?? now) - timeout - 1 : now));
+    const timestamp = Number(input.timestamp ?? (input.mode === "late"
+      ? (Number.isFinite(lastTimestamp) ? lastTimestamp : now) - timeout - 1 : now));
     const payload = sensorPayload(type, input, resource);
     if (typeof input.fault === "string" && input.fault.trim()) payload.fault = input.fault.trim();
     const event = new TelemetryEvent({ id: uid("TEL"), eventId, deviceId, hubId: hub.id, type, timestamp, receivedAt: now, payload });
     if (input.mode === "offline" || input.mode === "sensorOffline")
       event.result = RESULT.TIMEOUT;
-    else if (state.telemetry.some((row) => row.deviceId === deviceId && row.eventId === eventId && row.result === RESULT.APPLIED))
+    else if (sensor?.recentEvents?.some((row) => row.eventId === eventId) ||
+      sensor?.lastEventId === eventId ||
+      state.telemetry.some((row) => row.deviceId === deviceId && row.eventId === eventId && row.result === RESULT.APPLIED))
       event.result = RESULT.IGNORED_DUPLICATE;
     else if (input.mode === "corrupt" || !TelemetryService.validatePacket(event, now))
       event.result = RESULT.REJECTED_CORRUPT;
-    else if (now - timestamp > timeout || !event.isNewerThan(previous?.timestamp ?? -Infinity) ||
-      (type !== "HUB" && timestamp < (resource.lastTelemetryAt ?? -Infinity)))
+    else if (now - timestamp > timeout || !event.isNewerThan(lastTimestamp))
       event.result = RESULT.IGNORED_STALE;
     else event.result = RESULT.APPLIED;
 

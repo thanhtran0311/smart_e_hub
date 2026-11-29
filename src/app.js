@@ -65,6 +65,25 @@ function showDialog(title, body, { caption = "", description = "" } = {}) {
   if (!dialog.open) dialog.showModal();
 }
 
+function showTripSuccess(trip, started) {
+  clearTimeout(toastTimer);
+  toast.textContent = "";
+  const hubId = started ? trip.pickupHubId : trip.returnHubId;
+  const hub = store.state.hubs.find((row) => row.id === hubId);
+  showDialog(
+    started ? "Nhận xe thành công" : "Trả xe thành công",
+    `<div class="trip-success-message">${icon("check", 32)}<p>${started
+      ? "Chuyến đi của bạn đã bắt đầu. Chúc bạn di chuyển an toàn!"
+      : "Chuyến đi đã kết thúc. Cảm ơn bạn đã sử dụng dịch vụ!"}</p></div>
+    <dl class="trip-success-details">
+      <div><dt>Xe</dt><dd>${esc(trip.vehicleId)}</dd></div>
+      <div><dt>${started ? "Hub nhận xe" : "Hub trả xe"}</dt><dd>${esc(hub?.name || hubId)}</dd></div>
+      <div><dt>Mã chuyến</dt><dd>${esc(trip.id)}</dd></div>
+    </dl>
+    <div class="dialog-actions"><button type="button" class="btn primary" data-dialog-close autofocus>Đã hiểu</button></div>`,
+  );
+}
+
 function login(role, target) {
   loginTarget = target;
   const example = role === "operator" ? "operator01" : "student01";
@@ -510,6 +529,11 @@ async function execute(action, payload = {}) {
       if (action === "bookVehicle") {
         dialog.close();
         go("student/pickup-return");
+      }
+      if ((action === "confirmPickup" && result?.status === "ACTIVE") ||
+          (action === "finishReturn" && result?.status === "COMPLETED")) {
+        showTripSuccess(result, action === "confirmPickup");
+        return;
       }
       const error = result?.operationError;
       notify(

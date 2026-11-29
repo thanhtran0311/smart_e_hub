@@ -307,7 +307,11 @@ export class TripService {
     touch(vehicle, { locked: true }, now);
     // Persist physical evidence before the separate business commit; retrying settlement is safe.
     const observation = TelemetryService.recordParkingEvidence(state, slot, trip, now);
-    const parkingEvidence = { eventId: observation.eventId, slotId: slot.id, observedAt: now };
+    const parkingEvidence = {
+      eventId: observation.eventId, slotId: slot.id, observedAt: now,
+      tripId: trip.id, vehicleId: vehicle.id, hubId: slot.hubId,
+      source: observation.source, occupied: observation.payload.occupied,
+    };
     trip.attachParkingEvidence(uid("ACK"), now, parkingEvidence);
     return touch(trip.markPendingVerification("Đã xác nhận chốt và khóa xe; chờ hoàn tất giao dịch."), {}, now);
   }
@@ -316,12 +320,20 @@ export class TripService {
     if (trip.status !== "PENDING_VERIFICATION" || !trip.evidenceId || slot.holdId !== trip.id ||
         (slot.vehicleId && slot.vehicleId !== vehicle.id) || vehicle.locked !== true) return false;
     const evidence = trip.parkingEvidence;
-    // Schema 1 trips were already checked before the lock acknowledgement was saved.
-    if (!evidence) return true;
-    const event = state.telemetry.find((row) => row.eventId === evidence.eventId && row.source === "RETURN_DOCK");
-    return Boolean(event && event.deviceId === slot.id && event.timestamp === evidence.observedAt &&
-      event.payload.occupied && event.payload.tripId === trip.id && event.payload.vehicleId === vehicle.id &&
-      !(slot.lastTelemetryAt > event.timestamp && slot.sensorOccupied === false));
+    // The receipt belongs to the trip, independently of the rotating telemetry log.
+    // Older receipts store only eventId, slotId and observedAt after the same dock/lock checks.
+    if (!evidence) return Number.isFinite(trip.lockedAt) &&
+      !(slot.lastTelemetryAt > trip.lockedAt && slot.sensorOccupied === false);
+    const receipt = {
+      tripId: trip.id, vehicleId: vehicle.id, hubId: slot.hubId,
+      source: "RETURN_DOCK", occupied: true, ...evidence,
+    };
+    return Boolean(typeof receipt.eventId === "string" && receipt.eventId &&
+      receipt.slotId === slot.id && receipt.hubId === trip.returnHubId &&
+      receipt.hubId === slot.hubId && receipt.tripId === trip.id && receipt.vehicleId === vehicle.id &&
+      receipt.source === "RETURN_DOCK" && receipt.occupied === true &&
+      Number.isFinite(receipt.observedAt) && receipt.observedAt === trip.lockedAt &&
+      !(slot.lastTelemetryAt > receipt.observedAt && slot.sensorOccupied === false));
   }
 
   static reportTripIssue(state, trip, vehicle, description, now) {

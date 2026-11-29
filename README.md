@@ -83,7 +83,7 @@ Kiểm thử nghiệp vụ chỉ cần Node.js 22 trở lên và thư viện chu
 node --test "tests/node/*.test.mjs"
 ```
 
-Các ca kiểm thử bao gồm tranh cùng tài nguyên, check-in sát hạn, lỗi ghi giữa giao dịch, đổi chốt trả, một xe chiếm ô, điều phối 4/5 xe, ô đích bị cách ly, lệnh sạc sau commit, phiên sạc lỗi, phiếu bảo trì gửi lại, dữ liệu mô phỏng cũ và telemetry cảm biến.
+Các ca kiểm thử bao gồm tranh cùng tài nguyên, check-in sát hạn, lỗi ghi giữa giao dịch, đổi chốt trả, một xe chiếm ô, điều phối 4/5 xe, ô đích bị cách ly, lệnh sạc sau commit, phiên sạc lỗi, phiếu bảo trì gửi lại, dữ liệu mô phỏng cũ và telemetry cảm biến. Bộ hồi quy còn kiểm tra bằng chứng trả xe và chống telemetry cũ/trùng sau khi cắt log 250 bản ghi, tải lại, lỗi ghi; chặn bàn giao khi cảm biến ô đích offline hoặc quá hạn rồi thử lại sau phục hồi.
 
 Kiểm thử trình duyệt là công cụ phát triển tùy chọn. Nó dùng Playwright và Edge đã cài trên máy. Khi Playwright được cài riêng, đặt PLAYWRIGHT_MODULE thành đường dẫn thư mục package. Với máy chủ đang chạy, thực hiện như sau.
 

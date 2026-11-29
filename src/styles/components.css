@@ -798,6 +798,35 @@ dialog::backdrop {
   border-radius: var(--radius-md);
   font-size: var(--text-base);
 }
+.trip-success-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--green-50);
+  color: var(--green-800);
+}
+.trip-success-message .icon {
+  flex: none;
+  color: var(--green-600);
+}
+.trip-success-details {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+.trip-success-details > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.trip-success-details dt { color: var(--muted); }
+.trip-success-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .demo-footer {
   margin-top: var(--space-6);
   padding-top: var(--space-4);
