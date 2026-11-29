@@ -34,7 +34,8 @@ Nhấp tên người dùng ở góc phải để đăng xuất. Mỗi tài kho�
 ## Dữ liệu và điều khiển demo
 
 - 5 Hub, 26 xe dùng chung, xe cá nhân, ô đỗ, cổng và lịch sạc có sẵn trong data/*.json. Các Hub có mã H-01 đến H-05 tương ứng Metro, KTX A, Thư viện, Bách khoa và KTX B.
-- H-01 có xe E-102 phù hợp để bắt đầu demo. H-02 có nhiều chỗ trả xe dùng chung. H-04 đã đầy khu trả xe dùng chung, chỉ còn một ô đỗ cá nhân; danh sách Hub nhận trả hiển thị lý do và không cho chọn Hub này. H-05 mất kết nối để trình diễn dữ liệu cũ.
+- H-01 có xe E-102 phù hợp để bắt đầu demo. H-02 có nhiều chỗ trả xe dùng chung. H-04 đã đầy khu trả xe dùng chung, chỉ còn một ô đỗ cá nhân; danh sách Hub nhận trả hiển thị lý do và không cho chọn Hub này. Cả 5 Hub mặc định trực tuyến; H-05 (KTX B) có 4 xe khả dụng, 2 chỗ trả dùng chung, 2 ô cá nhân trống và 2 cổng sạc.
+- Phiên cũ còn giữ KTX B offline từ seed ban đầu được cập nhật khi tải lại và giữ nguyên dữ liệu nghiệp vụ. Khi cần thử mất kết nối, Operator chủ động phát gói Hub mất kết nối trong Telemetry IoT; trạng thái này vẫn được lưu qua lần tải lại.
 - Bản đồ tách số xe khả dụng, chỗ trả xe dùng chung và ô đỗ cá nhân trống. Bộ lọc chỉ thu hẹp danh sách xe; số xe khả dụng trên ghim Hub vẫn là tổng xe đủ điều kiện cho thuê tại Hub. Xe nguồn giảm khi đặt giữ; xe đích tăng sau khi hoàn tất trả xe đủ điều kiện.
 - CHG-01-01 đang có phiên sạc của student02 (PV-02) và lịch tương lai của dual01 (PV-03). CHG-01-02 trống để student01 thử sạc ngay.
 - E-304 tại H-03 có phiên sạc mẫu trên CHG-03-01 để demo ngắt sạc, xác nhận rút cáp rồi mở khóa. Dữ liệu này có sẵn ở phiên mới hoặc sau khi khôi phục dữ liệu mẫu.

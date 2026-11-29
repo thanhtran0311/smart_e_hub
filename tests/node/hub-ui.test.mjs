@@ -60,6 +60,7 @@ test("UC01 tách chỗ trả dùng chung và ô cá nhân, loại ô đang giữ
 test("UC04 danh sách Hub ghi lý do và chặn Hub hết chỗ, offline hoặc có dữ liệu quá hạn", async () => {
   const { store, run, depart } = await setup();
   const trip = depart();
+  store.transaction((state) => { state.hubs.find((hub) => hub.id === "H-05").offline = true; });
   let html = tripView(store.state, store.user, epoch);
   assert.match(option(html, "H-04"), /disabled.*Không nhận trả: Hết chỗ trả xe dùng chung \(còn 1 ô cá nhân trống\)/);
   assert.match(option(html, "H-05"), /disabled.*Hub mất kết nối/);
@@ -72,6 +73,28 @@ test("UC04 danh sách Hub ghi lý do và chặn Hub hết chỗ, offline hoặc 
   }
   assert.match(html, /type="submit" disabled>Giữ chỗ trả xe/);
   assert.match(html, /Chưa có Hub đủ điều kiện nhận trả/);
+});
+
+test("KTX B mặc định trực tuyến, hiển thị tài nguyên, nhận trả và cho đặt xe bình thường", async () => {
+  const { store, run, depart } = await setup();
+  const before = hubMetrics(store.state, "H-05", epoch);
+  assert.equal(before.online, true);
+  assert.equal(before.availableVehicles, 4);
+  assert.equal(before.freeSharedSlots, 2);
+  assert.equal(before.freePrivateSlots, 2);
+  assert.equal(before.freePorts, 2);
+  const html = searchView(store.state, store.user, { hubId: "H-05" }, epoch);
+  assert.match(pin(html, "H-05"), /4 xe khả dụng/);
+  assert.doesNotMatch(pin(html, "H-05"), /Mất kết nối|class="map-pin[^"]*offline/);
+  const trip = depart();
+  assert.doesNotMatch(option(tripView(store.state, store.user, epoch), "H-05"), /disabled/);
+  const pending = run("requestReturn", { tripId: trip.id, hubId: "H-05" });
+  run("lockReturn", { tripId: trip.id, vehicleId: trip.vehicleId, slotId: pending.returnSlotId });
+  run("finishReturn", { tripId: trip.id });
+  assert.equal(hubMetrics(store.state, "H-05", epoch).availableVehicles, 5);
+  const reservation = run("bookVehicle", { vehicleId: "E-501", expectedVersion: 1 });
+  assert.equal(reservation.hubId, "H-05");
+  assert.equal(reservation.status, "CONFIRMED");
 });
 
 test("UC01 map ghi xe khả dụng riêng với số xe phù hợp bộ lọc", async () => {

@@ -113,6 +113,8 @@ test("Seed mô tả xe, vị trí, tài khoản, phiên sạc và lịch tương
   assert.equal(hubMetrics(state, "H-01", store.now()).availableVehicles, 8);
   assert.equal(hubMetrics(state, "H-02", store.now()).availableVehicles, 1);
   assert.equal(hubMetrics(state, "H-04", store.now()).freeSlots, 1);
+  assert.ok(state.hubs.every((hub) => isHubOnline(state, hub.id, store.now())));
+  assert.equal(hubMetrics(state, "H-05", store.now()).availableVehicles, 4);
 });
 
 test("Lỗi khi lưu giữ nguyên snapshot, kể cả người dùng và tài nguyên", async () => {
@@ -203,7 +205,11 @@ test("Phiên cũ bỏ dữ liệu ví và cọc, giữ nguyên tài khoản, đ�
 test("Hub mất heartbeat giữ dữ liệu cũ, reconnect cần dữ liệu mới; ô đã giữ bị loại khỏi sức chứa", async () => {
   let time = 1_800_000_000_000;
   const store = await demoStore({ now: () => time });
-  assert.equal(isHubOnline(store.state, "H-05", time), false);
+  assert.equal(isHubOnline(store.state, "H-05", time), true);
+  store.login("operator01", "123456");
+  store.transaction((state, now) => operatorCommand(state, "telemetry.emit", {
+    hubId: "H-05", mode: "offline",
+  }, { user: store.user, now }));
   time += 61_000;
   assert.equal(isHubOnline(store.state, "H-01", time), false);
   store.heartbeat();
@@ -214,6 +220,38 @@ test("Hub mất heartbeat giữ dữ liệu cũ, reconnect cần dữ liệu m�
     slotAvailable(store.state, { ...slot, holdId: "DSP-01" }),
     false,
   );
+});
+
+test("Phiên cũ mở lại KTX B mặc định, giữ đơn đã lưu và bảo toàn offline mô phỏng sau đó", async () => {
+  const seed = await readSeed();
+  const now = () => 1_800_000_000_000;
+  const first = new OperationalStore(seed, { now });
+  first.login("student01", "123456");
+  first.transaction((state, time) => studentCommand(state, "bookVehicle", {
+    vehicleId: "E-126", expectedVersion: 1,
+  }, { user: first.user, now: time }));
+  first.advance(1);
+  const legacy = structuredClone(first.state);
+  const oldHub = legacy.hubs.find((hub) => hub.id === "H-05");
+  Object.assign(oldHub, { offline: true, lastTelemetryAt: now() - 8 * 60_000 });
+  let saved = JSON.stringify(legacy);
+  const options = { now, storage: {
+    getItem: () => saved,
+    setItem: (_key, value) => { saved = value; },
+  } };
+  const restored = new OperationalStore(seed, options);
+  const hub = restored.state.hubs.find((row) => row.id === "H-05");
+  assert.equal(isHubOnline(restored.state, hub.id, restored.now()), true);
+  assert.equal(hub.lastTelemetryAt, restored.now());
+  assert.deepEqual(structuredClone(restored.state.reservations), legacy.reservations);
+  assert.equal(restored.user.id, legacy.userId);
+  restored.login("operator01", "123456");
+  restored.transaction((state, time) => operatorCommand(state, "telemetry.emit", {
+    hubId: "H-05", mode: "offline",
+  }, { user: restored.user, now: time }));
+  const reloaded = new OperationalStore(seed, options);
+  assert.equal(isHubOnline(reloaded.state, "H-05", reloaded.now()), false);
+  assert.ok(reloaded.state.hubs.find((row) => row.id === "H-05").version > 1);
 });
 
 test("Snapshot schema 1 thiếu danh sách phát sinh vẫn lập lịch được sau khôi phục", async () => {

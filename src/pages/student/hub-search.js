@@ -118,11 +118,6 @@ export function searchView(s, user, ui, now = Date.now()) {
           ui.nearbyRadius || "1").replace("<select ", '<select data-setting="nearbyRadius" '))}
       </details>
       ${active ? hubInspector(s, active.hub, active.stats, selected.vehicles, user, hasFilter) : empty("Chưa tìm thấy Hub phù hợp.")}
-      <div class="hub-list" role="group" aria-label="Danh sách Hub">
-        ${hubs.map(({ hub, stats }) => `<button class="hub-choice" type="button" data-set="hubId" value="${esc(hub.id)}" aria-pressed="${hub.id === selected?.hub.id}">
-          <span class="status-dot ${stats.online ? "" : "offline"}"></span><span>${esc(hub.name)}</span>${icon("chevron", 14)}
-        </button>`).join("")}
-      </div>
     </aside>
   </section>`;
 }

@@ -310,6 +310,7 @@ test("UC12–13 isolates forecast, revalidates stale dispatch and compensates a 
   const { store, run, order } = await setup(),
     s = store.state,
     p = { sourceId: "H-01", destId: "H-02", durationMin: 60, demandPct: 200 };
+  run("telemetry.emit", { hubId: "H-05", mode: "offline" });
   run("simulation.run", p);
   assert.deepEqual(store.state.vehicles, s.vehicles);
   const scenario = store.state.scenarios.at(-1);

@@ -120,6 +120,13 @@ try {
   await authenticate("student01");
   await page.getByRole("heading", { name: "Bản đồ mạng lưới Hub" }).waitFor();
   assert.equal(await page.locator(".map-pin").count(), 5);
+  const ktxBPin = page.locator('.map-pin[value="H-05"]');
+  assert.match(await ktxBPin.innerText(), /4 xe khả dụng/);
+  assert.match(await ktxBPin.innerText(), /2 chỗ trả xe dùng chung/);
+  assert.match(await ktxBPin.innerText(), /2 ô đỗ cá nhân trống/);
+  assert.equal(await ktxBPin.evaluate((pin) => pin.classList.contains("offline")), false);
+  assert.match(await page.locator(".status-pills").innerText(), /HUB TRỰC TUYẾN: 5\/5/);
+  assert.equal(await page.getByRole("group", { name: "Danh sách Hub" }).count(), 0);
   const bkPin = page.locator('.map-pin[value="H-04"]');
   assert.match(await bkPin.innerText(), /10 xe khả dụng/);
   assert.match(await bkPin.innerText(), /0 chỗ trả xe dùng chung/);
@@ -136,15 +143,16 @@ try {
   await page.locator(".hub-resources").getByText(/xe phù hợp bộ lọc/).waitFor();
   await page.locator(".battery-filter").click();
   await page.locator("#query").fill("Metro");
-  assert.equal(await page.locator(".hub-choice").count(), 1);
+  assert.equal(await page.locator(".map-pin").count(), 1);
   await page.locator("#query").fill("");
   await page.getByText("Lọc theo bán kính", { exact: true }).click();
   await page.locator("select[name=nearbyHub]").selectOption("H-01");
   await page.locator("select[name=nearbyRadius]").selectOption("0.5");
-  assert.equal(await page.locator(".hub-choice").count(), 1);
+  assert.equal(await page.locator(".map-pin").count(), 1);
   await page.locator("select[name=nearbyHub]").selectOption("");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await page.getByRole("group", { name: "Danh sách Hub" }).count(), 0);
   await bkPin.click();
   if (process.env.DEMO_SCREENSHOT)
     await page.screenshot({ path: process.env.DEMO_SCREENSHOT.replace(/\.png$/i, "-mobile.png"), fullPage: true });
@@ -163,8 +171,8 @@ try {
   const returnHubs = panel("requestReturn").locator("[name=hubId]");
   assert.match(await returnHubs.locator('[value="H-04"]').innerText(), /Không nhận trả: Hết chỗ trả xe dùng chung.*1 ô cá nhân trống/);
   assert.equal(await returnHubs.locator('[value="H-04"]').isDisabled(), true);
-  assert.match(await returnHubs.locator('[value="H-05"]').innerText(), /Hub mất kết nối/);
-  assert.equal(await returnHubs.locator('[value="H-05"]').isDisabled(), true);
+  assert.match(await returnHubs.locator('[value="H-05"]').innerText(), /2 chỗ trả xe dùng chung/);
+  assert.equal(await returnHubs.locator('[value="H-05"]').isDisabled(), false);
   assert.equal(await returnHubs.inputValue(), "H-02");
   assert.equal(await returnHubs.locator('[value="H-02"]').isDisabled(), false);
   await panel("requestReturn").locator("[name=hubId]").selectOption("H-02");
@@ -177,7 +185,7 @@ try {
   await link("student/hub-search");
   assert.match(await page.locator('.map-pin[value="H-01"]').innerText(), /7 xe khả dụng/);
   assert.match(await page.locator('.map-pin[value="H-02"]').innerText(), /2 xe khả dụng/);
-  await page.locator(".hub-choice[value='H-03']").click();
+  await page.locator(".map-pin[value='H-03']").click();
   await previewVehicle(page, "E-304").click();
   await confirmVehicle(page).click();
   await panel("beginPickup").locator("[name=code]").fill("E-304");
@@ -339,9 +347,10 @@ try {
   await link("operator/network-dashboard");
   const hubRows = page.locator('section[aria-label="Tình trạng từng Hub"] tbody tr');
   assert.equal(await hubRows.locator("time").count(), 5);
-  const offlineHub = hubRows.filter({ hasText: "H-05" });
-  await offlineHub.getByText("Dữ liệu cũ", { exact: true }).waitFor();
-  assert.ok(await offlineHub.locator("time").getAttribute("datetime"));
+  const ktxBHub = hubRows.filter({ hasText: "H-05" });
+  await ktxBHub.getByText("Trực tuyến", { exact: true }).waitFor();
+  assert.equal(await ktxBHub.getByText("Dữ liệu cũ", { exact: true }).count(), 0);
+  assert.ok(await ktxBHub.locator("time").getAttribute("datetime"));
   await page.locator("select[name=networkFormat]").selectOption("csv");
   assert.equal(await page.getByRole("link", { name: "Xuất báo cáo" }).getAttribute("download"), "smart-e-hub-network.csv");
   console.log("PASS · lập lịch sạc, telemetry, what-if, sự cố và dashboard");

@@ -4,7 +4,7 @@ Khôi phục seed trước mỗi nhóm nếu muốn có trạng thái ban đầu
 
 | Ca | Trạng thái trước | Thao tác | Kết quả cần kiểm tra |
 | --- | --- | --- | --- |
-| M01 | Chưa đăng nhập | Tìm Metro, lọc scooter, pin ≥70% | Danh sách Hub và xe khớp bộ lọc, bản đồ chọn đúng Hub |
+| M01 | Chưa đăng nhập | Tìm Metro, lọc scooter, pin ≥70%, chọn Hub trực tiếp trên map | Ghim Hub và danh sách xe khớp bộ lọc; không còn danh sách nút Hub lặp bên dưới |
 | M02 | Guest | Mở URL operator trực tiếp | Hiện đăng nhập, chưa cho thực hiện thao tác vận hành |
 | M03 | student01 | Mở #/operator/network-dashboard | Báo thiếu quyền, đưa về màn Sinh viên |
 | M04 | Guest | Nhập sai mật khẩu, sửa lại | Lỗi trong hộp thoại, đăng nhập hợp lệ chuyển đúng phân hệ |
@@ -43,7 +43,8 @@ Khôi phục seed trước mỗi nhóm nếu muốn có trạng thái ban đầu
 | M37 | Cảm biến ô/cổng chưa đăng ký | Phát gói hợp lệ, tăng hai phút, phát gói mới | Timeout riêng cảm biến, Hub vẫn trực tuyến và cảm biến phục hồi từ gói mới |
 | M38 | What-if đã có đề xuất chuyển hướng | Lưu mẫu, chạy lại, áp dụng đề xuất rồi mở Thông báo bằng Sinh viên | Hiện dự báo xe, ô, sạc và thông báo đúng người nhận |
 | M39 | Seed mới, H-04 còn một ô cá nhân | Chọn Bách khoa trên bản đồ, rồi mở danh sách Hub trả xe khi có chuyến | Ghim và chi tiết ghi 0 chỗ trả dùng chung, 1 ô cá nhân; Hub nhận trả bị vô hiệu hóa kèm lý do hết chỗ dùng chung |
-| M40 | H-05 mất kết nối, Hub khác quá hạn dữ liệu | Mở danh sách Hub nhận trả | Có lý do mất kết nối/quá hạn ngay trong option; chỉ chọn Hub còn chỗ dùng chung và dữ liệu hiện hành |
+| M40 | Operator chủ động phát mất kết nối cho H-05, Hub khác quá hạn dữ liệu | Mở danh sách Hub nhận trả | Có lý do mất kết nối/quá hạn ngay trong option; chỉ chọn Hub còn chỗ dùng chung và dữ liệu hiện hành |
 | M41 | Metro có 8 xe khả dụng, KTX A có 1 | Đặt xe Metro, nhận và hoàn tất trả tại KTX A | Map Metro còn 7, KTX A tăng lên 2; bộ lọc pin chỉ đổi danh sách phù hợp, không đổi định nghĩa số xe trên ghim |
+| M42 | Seed mới hoặc phiên cũ chưa thay đổi KTX B | Tải lại trang, chọn KTX B trên map và trong danh sách nhận trả | 5/5 Hub trực tuyến; KTX B hiển thị xe, hai loại ô và cổng sạc; có thể đặt và trả xe bình thường |
 
 Các ca cạnh tranh version, ghi localStorage lỗi và rollback được kiểm tra tự động bằng Node trong student.test.mjs, operator.test.mjs và store.test.mjs. Kết quả kiểm tra thực tế được ghi trong docs/final/verification.md.
